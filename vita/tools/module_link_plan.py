@@ -112,7 +112,10 @@ class Module:
                 addrs_off = self.va(addrptr, nfunc * 4)
                 for i in range(nfunc):
                     nid = u32(self.data, nids_off + i * 4)
-                    address = u32(self.data, addrs_off + i * 4) & ~1
+                    raw_address = u32(self.data, addrs_off + i * 4)
+                    address = raw_address & ~1
+                    if address:
+                        self.va(address, 1, executable=True)
                     yield libnid, library, nid, address
             p += size
 
@@ -159,7 +162,7 @@ def build_plan(root: pathlib.Path, output: pathlib.Path):
             key = (row["library_nid"].upper(), row["function_nid"].upper())
             candidates = exports.get(key, [])
             # A module cannot satisfy its own import through its own export.
-            candidates = [e for e in candidates if e["module"] != row["module"]]
+            candidates = [e for e in candidates if e["module_nid"].upper() != row["module_nid"].upper()]
             if len(candidates) == 1:
                 status, provider, address = "RESOLVED_MODULE_EXPORT", candidates[0]["module"], candidates[0]["function_address"]
             elif len(candidates) > 1:
