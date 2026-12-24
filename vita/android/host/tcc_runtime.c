@@ -140,6 +140,11 @@ static int filter_imports(const char *directory, const char *filtered,
     if (fputs("#include \"vitarecomp/recomp_rt.h\"\n", out) == EOF) {
         fclose(out); closedir(dir); return -3;
     }
+    FILE *report = fopen(report_path, "w");
+    if (!report) { fclose(out); closedir(dir); return -3; }
+    if (fputs("symbol\tstub_file\tstatus\n", report) == EOF) {
+        fclose(report); fclose(out); closedir(dir); return -3;
+    }
     int fallbacks = 0, implemented = 0, result = 0;
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
@@ -170,12 +175,12 @@ static int filter_imports(const char *directory, const char *filtered,
             break;
         }
         if (resolve_host_symbol(NULL, symbol)) {
-            if (fprintf(report, "%s\\t%s\\tIMPLEMENTED_HOST\\n",
+            if (fprintf(report, "%s\t%s\tIMPLEMENTED_HOST\n",
                         symbol, entry->d_name) < 0) { result = -11; break; }
             implemented++;
             continue;
         }
-        if (fprintf(report, "%s\\t%s\\tFALLBACK_TRAP\\n",
+        if (fprintf(report, "%s\t%s\tFALLBACK_TRAP\n",
                     symbol, entry->d_name) < 0) { result = -11; break; }
         in = fopen(path, "r");
         if (!in) { result = -7; break; }
