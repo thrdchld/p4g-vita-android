@@ -417,6 +417,15 @@ extern "C" void vita_hle_sceKernelWaitEventFlag(void) {
     if(ok&&outPointer)vita_write32(outPointer,matched);r0=ok?0:HLE_ERROR;
 }
 extern "C" void vita_hle_sceKernelWaitEventFlagCB(void){vita_hle_sceKernelWaitEventFlag();}
+
+extern "C" void vita_hle_sceKernelCancelEventFlag(void) {
+    EventObject* event=findEvent(r0);uint32_t setPattern=r1,waiters=r2;
+    if(!event){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&event->mutex);event->bits=setPattern;
+    pthread_cond_broadcast(&event->condition);pthread_mutex_unlock(&event->mutex);
+    if(waiters)vita_write32(waiters,0);r0=0;
+}
+
 extern "C" void vita_hle_sceKernelDeleteEventFlag(void) {
     EventObject* event=findEvent(r0);if(!event){r0=HLE_ERROR;return;}
     deleteSyncObject(event);r0=0;
@@ -438,11 +447,11 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     r0=0x81000020u;r1=entry;r2=0x10000100u;r3=opt;vita_hle_sceKernelCreateThreadForUser();
     uint32_t threadId=r0;
     if(threadId<0x100u){r0=semaId;vita_hle_sceKernelDeleteSema();vita_hle_thread_leave_main();vita_mem_free();return -1;}
-    r0=threadId;r1=0;r2=semaId;vita_hle_sceKernelStartThread();
+    r0=threadId;r1=0;r2=semaId;vita_hle__sceKernelStartThread();
     if(r0!=0){r0=threadId;vita_hle_sceKernelDeleteThread();r0=semaId;vita_hle_sceKernelDeleteSema();vita_hle_thread_leave_main();vita_mem_free();return -1;}
-    r0=semaId;r1=1;r2=0;vita_hle_sceKernelWaitSema();
+    r0=semaId;r1=1;r2=0;vita_hle__sceKernelWaitSema();
     uint32_t semaWaitResult=r0;
-    r0=threadId;r1=0;r2=0;vita_hle_sceKernelWaitThreadEnd();
+    r0=threadId;r1=0;r2=0;vita_hle__sceKernelWaitThreadEnd();
     uint32_t threadWaitResult=r0;
     r0=threadId;vita_hle_sceKernelDeleteThread();uint32_t threadDeleteResult=r0;
     r0=semaId;vita_hle_sceKernelDeleteSema();uint32_t semaDeleteResult=r0;
@@ -503,3 +512,22 @@ extern "C" void vita_hle_thread_reset(void) {
     g_nextThreadId=0x100;
     g_currentThread=nullptr;
 }
+
+/* Exact raw-export names used by the pinned SceKernelThreadMgr NID database. */
+extern "C" void vita_hle__sceKernelCancelEventFlag(void){vita_hle_sceKernelCancelEventFlag();}
+extern "C" void vita_hle__sceKernelCancelMutex(void){vita_hle_sceKernelCancelMutex();}
+extern "C" void vita_hle__sceKernelCancelSema(void){vita_hle_sceKernelCancelSema();}
+extern "C" void vita_hle__sceKernelCreateEventFlag(void){vita_hle_sceKernelCreateEventFlag();}
+extern "C" void vita_hle__sceKernelCreateMutex(void){vita_hle_sceKernelCreateMutex();}
+extern "C" void vita_hle__sceKernelCreateSema(void){vita_hle_sceKernelCreateSema();}
+extern "C" void vita_hle__sceKernelGetThreadExitStatus(void){vita_hle_sceKernelGetThreadExitStatus();}
+extern "C" void vita_hle__sceKernelLockMutex(void){vita_hle_sceKernelLockMutex();}
+extern "C" void vita_hle__sceKernelLockMutexCB(void){vita_hle_sceKernelLockMutexCB();}
+extern "C" void vita_hle__sceKernelPollEventFlag(void){vita_hle_sceKernelPollEventFlag();}
+extern "C" void vita_hle__sceKernelStartThread(void){vita_hle_sceKernelStartThread();}
+extern "C" void vita_hle__sceKernelWaitEventFlag(void){vita_hle_sceKernelWaitEventFlag();}
+extern "C" void vita_hle__sceKernelWaitEventFlagCB(void){vita_hle_sceKernelWaitEventFlagCB();}
+extern "C" void vita_hle__sceKernelWaitSema(void){vita_hle_sceKernelWaitSema();}
+extern "C" void vita_hle__sceKernelWaitSemaCB(void){vita_hle_sceKernelWaitSemaCB();}
+extern "C" void vita_hle__sceKernelWaitThreadEnd(void){vita_hle_sceKernelWaitThreadEnd();}
+extern "C" void vita_hle__sceKernelWaitThreadEndCB(void){vita_hle_sceKernelWaitThreadEndCB();}
