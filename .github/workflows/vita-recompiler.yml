@@ -122,8 +122,25 @@ jobs:
           nm "$so" | grep -q 'vita_trap_import'
           nm "$so" | grep -q 'vita_trap_indirect'
           nm "$so" | grep -q 'vita_trap_unimpl'
-          nm "$so" | grep -q 'vita_probe_elf'
           echo "PASS: Android ARM64 host contains generated Vita Thumb function and runtime"
+
+      - name: Verify non-synthetic local-module loader build
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          cmake -S vita -B "$RUNNER_TEMP/vita-android-local-host" \
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DVITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
+            -DVITA_RECOMP_MODULE_DIR="$RUNNER_TEMP/synthetic-module" \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/vita-android-local-host" --target vita_android_host --parallel 2
+          so="$RUNNER_TEMP/vita-android-local-host/libvita_android_host.so"
+          nm "$so" | grep -q 'vita_probe_elf'
+          nm "$so" | grep -q 'vita_load_elf'
+          nm "$so" | grep -q 'vita_func_81000080'
+          echo "PASS: non-synthetic Android ARM64 host retains local ELF loader and generated module"
 
       - name: Package and verify synthetic execution smoke-test APK
         shell: bash
