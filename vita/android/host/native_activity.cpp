@@ -28,6 +28,7 @@ void vita_hle_sysmem_reset(void);
 int vita_hle_thread_smoke(uint32_t entry);
 int vita_hle_thread_has_active_workers(void);
 void vita_hle_thread_reset(void);
+void vita_hle_io_init(const char *game_root, const char *data_root);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
 #endif
@@ -282,6 +283,12 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "No analyzed ARM32 ELF found. Expected vita/analysis/latest/eboot.elf; run the Vita analysis once before Play.");
         return;
+    }
+
+    const char* ioDataRoot = (externalRoot && externalRoot[0]) ? externalRoot : internalRoot;
+    if (ioDataRoot && ioDataRoot[0]) {
+        std::string gameRoot = std::string(ioDataRoot) + "/game";
+        vita_hle_io_init(gameRoot.c_str(), ioDataRoot);
     }
 
     __android_log_print(ANDROID_LOG_INFO, kTag,

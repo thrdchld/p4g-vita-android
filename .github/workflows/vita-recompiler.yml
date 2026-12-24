@@ -178,6 +178,14 @@ jobs:
             -o "$RUNNER_TEMP/vita-elf-preflight-test"
           "$RUNNER_TEMP/vita-elf-preflight-test"
 
+      - name: Test Vita app0/ux0 file I/O HLE on host
+        run: |
+          c++ -std=c++17 -Wall -Wextra -Werror \
+            -I tests/native/stubs -I "$RUNNER_TEMP/vitarecomp/include" \
+            vita/android/host/hle_io.cpp tests/native/vita_io_hle_test.cpp \
+            -o "$RUNNER_TEMP/vita-io-hle-test"
+          "$RUNNER_TEMP/vita-io-hle-test"
+
       - name: Test cooperative Vita thread HLE on host
         shell: bash
         run: |
