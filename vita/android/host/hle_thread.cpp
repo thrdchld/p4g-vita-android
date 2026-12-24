@@ -480,3 +480,26 @@ extern "C" int vita_hle_thread_has_active_workers(void) {
     }
     return 0;
 }
+
+extern "C" void vita_hle_thread_reset(void) {
+    for(unsigned i=0;i<MAX_GUEST_THREADS;i++) {
+        GuestThread* t=&g_threads[i];
+        if(!t->used)continue;
+        pthread_mutex_lock(&t->mutex);
+        bool finished=t->finished;
+        pthread_mutex_unlock(&t->mutex);
+        if(t->started&&!finished)continue;
+        if(t->started)pthread_join(t->hostThread,nullptr);
+        pthread_cond_destroy(&t->condition);
+        pthread_mutex_destroy(&t->mutex);
+        memset(t,0,sizeof(*t));
+    }
+    if(g_mainSyncInitialized) {
+        pthread_cond_destroy(&g_mainThread.condition);
+        pthread_mutex_destroy(&g_mainThread.mutex);
+        memset(&g_mainThread,0,sizeof(g_mainThread));
+        g_mainSyncInitialized=false;
+    }
+    g_nextThreadId=0x100;
+    g_currentThread=nullptr;
+}

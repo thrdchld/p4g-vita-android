@@ -17,6 +17,7 @@ void vita_hle_thread_leave_main(void);
 void vita_hle_sysmem_reset(void);
 int vita_hle_thread_smoke(uint32_t entry);
 int vita_hle_thread_has_active_workers(void);
+void vita_hle_thread_reset(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
 #endif
@@ -375,6 +376,7 @@ void on_destroy(ANativeActivity*) {
             __android_log_print(ANDROID_LOG_WARN, kTag,
                 "Guest workers are still active; retaining guest memory to avoid use-after-free. Force-stop the app to terminate them.");
         } else {
+            vita_hle_thread_reset();
             vita_hle_sysmem_reset();
             vita_mem_free();
             g_guest_memory_ready = false;
