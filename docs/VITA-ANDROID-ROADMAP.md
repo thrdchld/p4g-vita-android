@@ -36,10 +36,10 @@ The original P4G launcher now exposes a Vita-specific workflow rather than the i
 
 1. Choose one `.vpk` file.
 2. Import it in a separate screen. The app copies the archive, checks its ZIP entries and free space, extracts to a staging directory, scans `sce_sys/param.sfo`, locates `eboot.bin`, and inventories ELF and `.suprx` candidates. The progress indicator reports archive-copy bytes when available, extracted bytes, and indeterminate scan stages when a precise percentage cannot be calculated.
-3. Open **Analyze & recompile** as a separate action. The APK embeds the pinned `armrecomp` CLI behind JNI and runs `info`, optional non-encrypted SELF extraction, `cover`, `funcs`, `discover`, and `emit` against the detected executable.
+3. Open **Analyze & recompile** as a separate action. The APK embeds the pinned `armrecomp` CLI behind JNI, analyzes the main executable first, then walks every inventoried `.suprx` and `.elf` candidate sequentially. Each module gets `info`, optional non-encrypted SELF extraction, `cover`, `funcs`, `discover`, and `emit`; encrypted SELF modules are explicitly skipped and recorded.
 4. Open **Diagnostic logs** to inspect or export the import and recompilation logs.
 
-Generated C and import stubs are saved under the app-specific `vita/analysis/latest/` directory. A successful `emit` means only that the static recompiler generated C source; it does not mean that source has been compiled into the app, that Vita modules have been linked or started, or that the game is playable. Encrypted SELF/PFS content is reported and stopped rather than decrypted or bypassed.
+Generated C and import stubs are saved under the app-specific `vita/analysis/latest/` directory. The main executable remains at the root of that output; additional modules receive separate subdirectories under `modules/`. `modules.tsv` records per-module status, generated size, discovered function count, trap count, and firmware import count. The combined `latest.log` retains the per-module command output. A successful `emit` means only that the static recompiler generated C source; it does not mean that source has been compiled into the app, that Vita modules have been linked or started, or that the game is playable. Encrypted SELF/PFS content is reported and stopped rather than decrypted or bypassed.
 
 ## Recompiler foundation
 
@@ -104,7 +104,7 @@ CI tests ELF mapping and the generated function with original synthetic fixtures
 
 ### 4. Persona 4 Golden compatibility
 - [ ] Establish the supported Vita executable/module layout using legally obtained local files.
-- [ ] Measure instruction translation coverage and unresolved imports.
+- [x] Measure instruction translation coverage and unresolved imports for the main executable and batch-analyze all inventoried ELF/SELF modules (new pipeline; validate against the user's P4G VPK on-device).\n- [ ] Compile generated game modules to ARM64 shared objects and validate link-time imports.
 - [ ] Implement required kernel/HLE services incrementally.
 - [ ] Implement the Vita GXM graphics path.
 - [ ] Add audio, input, filesystem, and lifecycle compatibility tests.
