@@ -77,6 +77,10 @@ int main(){
  assert(found);r0=static_cast<uint32_t>(dirfd);vita_hle_sceIoDclose();assert(r0==0);
  guest_string(PATH,"ux0:/data/PCSE00120/subdir");
  r0=PATH;r1=0777;vita_hle_sceIoMkdir();assert(r0==0);
+ guest_string(PATH,"ux0:/data/PCSE00120/save.bin");
+ r0=PATH;r1=3;r2=0;vita_hle_sceIoOpen();fd=static_cast<int>(r0);assert(fd>0);
+ r0=static_cast<uint32_t>(fd);vita_hle_sceIoSyncByFd();assert(r0==0);
+ r0=static_cast<uint32_t>(fd);vita_hle_sceIoClose();assert(r0==0);
  r0=PATH;r1=STAT;vita_hle_sceIoGetstat();assert(r0==0);
  uint32_t mode=0;memcpy(&mode,vita_mem_ptr(STAT,4),4);assert((mode&0010000u)!=0);
  guest_string(PATH,"ux0:/data/PCSE00120/save.bin");

@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
