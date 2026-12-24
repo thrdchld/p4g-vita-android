@@ -37,6 +37,8 @@ struct GuestCpuContext {
 struct GuestThread {
     bool used, mainThread, started, finished;
     int id, priority;
+    uint32_t attr;
+    char name[32];
     uint32_t entry, stackBase, stackSize, argLength, argPointer;
     int exitStatus;
     pthread_t hostThread;
@@ -174,13 +176,24 @@ static void* guestThreadMain(void* opaque) {
     finishThread(t,status);__android_log_print(ANDROID_LOG_INFO,HLE_TAG,"THREAD_EXIT id=%d status=%d",t->id,status);
     g_currentThread=nullptr;return nullptr;
 }
-static uint32_t createThread(uint32_t entry,int priority,uint32_t stackSize) {
+static uint32_t createThread(uint32_t entry,int priority,uint32_t stackSize,
+                             uint32_t namePointer,uint32_t attr) {
     if(entry==0)return HLE_ERROR;if(stackSize<MIN_STACK_SIZE)stackSize=DEFAULT_STACK_SIZE;
     if(stackSize>MAX_STACK_SIZE)return HLE_ERROR;stackSize=(stackSize+15u)&~15u;
     uint32_t savedR0=r0;r0=stackSize;vita_hle_malloc();uint32_t stackBase=r0;r0=savedR0;
     if(stackBase==0||static_cast<uint64_t>(stackBase)+stackSize>0xFFFFFFFFull)return HLE_ERROR;
     GuestThread* t=allocateThread();if(!t)return HLE_ERROR;
-    t->entry=entry;t->priority=priority;t->stackBase=stackBase;t->stackSize=stackSize;
+    t->entry=entry;t->priority=priority;t->attr=attr;
+    t->stackBase=stackBase;t->stackSize=stackSize;
+    if(namePointer) {
+        uint32_t available=vita_mem_avail(namePointer);
+        uint32_t count=available<31u?available:31u;
+        for(uint32_t i=0;i<count;i++) {
+            t->name[i]=static_cast<char>(vita_read8(namePointer+i));
+            if(t->name[i]=='\\0')break;
+        }
+        t->name[31]='\\0';
+    }
     memset(&t->context,0,sizeof(t->context));t->context.sp=(stackBase+stackSize-16u)&~0xFu;t->context.lr=0;
     __android_log_print(ANDROID_LOG_INFO,HLE_TAG,"THREAD_CREATE id=%d entry=0x%08X stack=0x%08X+%u priority=0x%X",t->id,entry,stackBase,stackSize,priority);
     return static_cast<uint32_t>(t->id);
@@ -216,6 +229,7 @@ extern "C" void vita_hle_thread_enter_main(uint32_t stackBase,uint32_t stackSize
     g_mainThread.used=true;g_mainThread.mainThread=true;g_mainThread.started=true;g_mainThread.finished=false;
     g_mainThread.id=1;g_mainThread.priority=0x10000100;
     g_mainThread.stackBase=stackBase;g_mainThread.stackSize=stackSize;
+    memcpy(g_mainThread.name,"main",5);
     g_currentThread=&g_mainThread;saveContext(&g_mainThread.context);
 }
 extern "C" void vita_hle_thread_leave_main(void) {
@@ -234,9 +248,14 @@ extern "C" void vita_hle_sceKernelCreateThreadForUser(void) {
     __android_log_print(ANDROID_LOG_INFO,HLE_TAG,
         "THREAD_CREATE_USER option=0x%08X thread_option=0x%08X attr=0x%08X stack=%u",
         userOpt,threadOpt,attr,DEFAULT_STACK_SIZE);
-    r0=createThread(r1,static_cast<int>(r2),DEFAULT_STACK_SIZE);
+    r0=createThread(r1,static_cast<int>(r2),DEFAULT_STACK_SIZE,r0,attr);
 }
-extern "C" void vita_hle_sceKernelCreateThread(void) { r0=createThread(r1,static_cast<int>(r2),r3); }
+extern "C" void vita_hle_sceKernelCreateThread(void) {
+    uint32_t namePointer=r0,threadOpt=r3;
+    uint32_t optSize=threadOpt?vita_read32(threadOpt):0;
+    uint32_t attr=(threadOpt&&optSize>=0x1Cu)?vita_read32(threadOpt+4u):0;
+    r0=createThread(r1,static_cast<int>(r2),DEFAULT_STACK_SIZE,namePointer,attr);
+}
 extern "C" void vita_hle_sceKernelStartThread(void) {
     uint32_t id=r0,argLength=r1,argPointer=r2;GuestThread* t=findThread(id);
     if(!t||t->mainThread||t->started){r0=HLE_ERROR;return;}
@@ -508,6 +527,11 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     vita_heap_init(0x81001000u,0x80000u);sp=0x8110FFF0u;
     vita_hle_thread_enter_main(0x81100000u,0x10000u);
     const uint32_t userOpt=0x81000040u,threadOpt=0x81000060u,status=0x81000080u;
+    const uint32_t info=0x810000A0u;
+    const char* threadName="smoke-thread";
+    for(uint32_t i=0;threadName[i]&&i<31u;i++)
+        vita_write8(0x81000020u+i,static_cast<uint8_t>(threadName[i]));
+    vita_write8(0x81000020u+static_cast<uint32_t>(strlen(threadName)),0);
     // Match the VitaSDK FW 3.60 layouts: wrapper { opt_param, reserved... }
     // and SceKernelThreadOptParam { size, attr, kStackMemType, ... }.
     vita_write32(userOpt,threadOpt);vita_write32(userOpt+4u,0);
@@ -522,6 +546,16 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
         __android_log_print(ANDROID_LOG_ERROR,HLE_TAG,"THREAD_SMOKE_FAIL stage=create result=0x%08X",id);
         vita_hle_thread_leave_main();vita_mem_free();return -1;
     }
+    vita_write32(info,0x80u);
+    r0=id;r1=info;r2=0;vita_hle__sceKernelGetThreadInfo();
+    uint32_t infoResult=r0;
+    bool nameMatches=true;
+    for(uint32_t i=0;i<strlen(threadName);i++)
+        if(vita_read8(info+8u+i)!=static_cast<uint8_t>(threadName[i]))nameMatches=false;
+    bool infoMatches=infoResult==0&&vita_read32(info+4u)==1u&&
+        vita_read32(info+40u)==0u&&vita_read32(info+44u)==16u&&
+        vita_read32(info+48u)==entry&&vita_read32(info+56u)==DEFAULT_STACK_SIZE&&
+        static_cast<int32_t>(vita_read32(info+60u))==0x10000100&&nameMatches;
     r0=id;r1=0;r2=0;vita_hle_sceKernelStartThread();
     if(r0!=0){
         __android_log_print(ANDROID_LOG_ERROR,HLE_TAG,"THREAD_SMOKE_FAIL stage=start result=0x%08X id=%u",r0,id);
@@ -534,7 +568,7 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
         "THREAD_SMOKE_RESULT id=%u wait=0x%08X status=%u delete=0x%08X",
         id,waitResult,threadStatus,deleteResult);
     vita_hle_thread_leave_main();vita_mem_free();
-    return waitResult==0&&deleteResult==0&&threadStatus==42u?0:-1;
+    return infoMatches&&waitResult==0&&deleteResult==0&&threadStatus==42u?0:-1;
 }
 
 extern "C" int vita_hle_thread_has_active_workers(void) {
@@ -573,6 +607,47 @@ extern "C" void vita_hle_thread_reset(void) {
 }
 
 /* Exact raw-export names used by the pinned SceKernelThreadMgr NID database. */
+
+/* _sceKernelGetThreadInfo: SceKernelThreadInfo is 0x80 bytes on FW 3.60. */
+extern "C" void vita_hle__sceKernelGetThreadInfo(void) {
+    uint32_t id=r0,info=r1;
+    GuestThread* t=findThread(id);
+    if(!t||info==0||vita_mem_ptr(info,0x80u)==nullptr||
+       vita_read32(info)<0x80u) { r0=HLE_ERROR;return; }
+
+    for(uint32_t offset=4;offset<0x80u;offset+=4u)
+        vita_write32(info+offset,0);
+    vita_write32(info,0x80u);
+    vita_write32(info+4u,1u); // processId
+    for(uint32_t i=0;i<32u;i++)
+        vita_write8(info+8u+i,static_cast<uint8_t>(t->name[i]));
+    vita_write32(info+40u,t->attr);
+
+    pthread_mutex_lock(&t->mutex);
+    const bool started=t->started;
+    const bool finished=t->finished;
+    const int exitStatus=t->exitStatus;
+    pthread_mutex_unlock(&t->mutex);
+    const uint32_t status=finished||!started?16u:
+        (t==g_currentThread?1u:2u); // DORMANT / RUNNING / READY
+    vita_write32(info+44u,status);
+    vita_write32(info+48u,t->entry);
+    vita_write32(info+52u,t==g_currentThread?sp:t->context.sp);
+    vita_write32(info+56u,t->stackSize);
+    vita_write32(info+60u,static_cast<uint32_t>(t->priority));
+    vita_write32(info+64u,static_cast<uint32_t>(t->priority));
+    vita_write32(info+68u,0u); // default/inherited CPU affinity
+    vita_write32(info+72u,0u);
+    vita_write32(info+76u,0u);
+    vita_write32(info+80u,0u);
+    vita_write32(info+84u,0u); // waitType
+    vita_write32(info+88u,0u); // waitId
+    vita_write32(info+92u,static_cast<uint32_t>(exitStatus));
+    r0=0;
+}
+extern "C" void vita_hle_sceKernelGetThreadInfo(void){vita_hle__sceKernelGetThreadInfo();}
+extern "C" void vita_hle_ksceKernelGetThreadInfo(void){vita_hle__sceKernelGetThreadInfo();}
+
 extern "C" void vita_hle__sceKernelCancelEventFlag(void){vita_hle_sceKernelCancelEventFlag();}
 extern "C" void vita_hle__sceKernelCancelMutex(void){vita_hle_sceKernelCancelMutex();}
 extern "C" void vita_hle__sceKernelCancelSema(void){vita_hle_sceKernelCancelSema();}

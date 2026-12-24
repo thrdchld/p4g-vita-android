@@ -27,6 +27,16 @@ extern "C" void* vita_mem_ptr(uint32_t addr,uint32_t len) {
     if(addr<guestBase||len>guestSize||addr-guestBase>guestSize-len)return nullptr;
     return guestMemory+(addr-guestBase);
 }
+extern "C" uint32_t vita_mem_avail(uint32_t addr) {
+    if(addr<guestBase||addr-guestBase>=guestSize)return 0;
+    return guestSize-(addr-guestBase);
+}
+extern "C" uint8_t vita_read8(uint32_t addr) {
+    void* p=vita_mem_ptr(addr,1);return p?*static_cast<uint8_t*>(p):0;
+}
+extern "C" void vita_write8(uint32_t addr,uint8_t value) {
+    void* p=vita_mem_ptr(addr,1);if(p)*static_cast<uint8_t*>(p)=value;
+}
 extern "C" uint32_t vita_read32(uint32_t addr) {
     void* p=vita_mem_ptr(addr,4);uint32_t v=0;if(p)memcpy(&v,p,4);return v;
 }
