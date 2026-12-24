@@ -26,6 +26,7 @@ find_library(VITA_VULKAN_LIBRARY vulkan REQUIRED)
 add_library(vita_android_host SHARED
     android/host/native_activity.cpp
     android/host/android_traps.cpp
+    android/host/hle_thread.cpp
 )
 target_compile_features(vita_android_host PRIVATE cxx_std_17)
 target_compile_options(vita_android_host PRIVATE
