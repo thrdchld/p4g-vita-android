@@ -19,6 +19,9 @@ extern "C" {
 #define MIN_STACK_SIZE 0x1000u
 #define MAX_STACK_SIZE 0x01000000u
 extern "C" void vita_hle_malloc(void);
+extern "C" void vita_hle__sceKernelStartThread(void);
+extern "C" void vita_hle__sceKernelWaitSema(void);
+extern "C" void vita_hle__sceKernelWaitThreadEnd(void);
 
 struct GuestCpuContext {
     uint32_t r[13], sp, lr;
