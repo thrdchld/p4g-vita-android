@@ -31,7 +31,7 @@ to install the separate synthetic NativeActivity test package.
 - [x] Recovery of NID names from an existing analysis without repeating
   `cover`, `discover`, or `emit`.
 - [x] ELF module metadata extraction: `module_start` and `.init_array`.
-- [x] Android host path for guest PT_LOAD mapping, 48 MiB heap, 4 MiB stack,
+- [x] Android host path for guest PT_LOAD mapping, 256 MiB heap, 8 MiB stack,
   SceLibc allocator initialization, static constructors and `module_start`.
 - [x] Private build path that compiles local generated C into `libp4g.so` in
   the **original P4G launcher package**.
