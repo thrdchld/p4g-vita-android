@@ -88,6 +88,7 @@ int main(){
  guest_string(PATH+0x80,"ux0:/data/PCSE00120/save-renamed.bin");
  r0=PATH;r1=PATH+0x80;vita_hle_sceIoRename();assert(r0==0);
  r0=PATH+0x80;vita_hle_sceIoRemove();assert(r0==0);
+ guest_string(PATH,"ux0:/data/PCSE00120/subdir");
  r0=PATH;vita_hle_sceIoRmdir();assert(r0==0);
  guest_string(PATH,"app0:/data/hello.txt");
  r0=PATH;r1=1;r2=0;vita_hle_sceIoOpen();fd=static_cast<int>(r0);assert(fd>0);
