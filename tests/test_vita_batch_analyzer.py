@@ -20,6 +20,7 @@ def main() -> int:
         (src / "VitaGameInstaller.java").write_text(STUB, encoding="utf-8")
         sources = [
             str(src / "VitaGameInstaller.java"),
+            str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaModuleConfig.java"),
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaBatchAnalyzer.java"),
             str(ROOT / "tests/java/VitaBatchAnalyzerTest.java"),
         ]

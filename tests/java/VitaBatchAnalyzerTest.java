@@ -9,7 +9,7 @@ public final class VitaBatchAnalyzerTest {
         File main=new File(root,"eboot.bin"); write(main,"SELF");
         File plugin=new File(root,"sce_module/test.suprx"); write(plugin,"SELF");
         File encrypted=new File(root,"sce_module/encrypted.suprx"); write(encrypted,"SELF");
-        File plain=new File(root,"sce_module/plain.elf"); write(plain,"ELF");
+        File plain=new File(root,"sce_module/plain.elf"); writeSyntheticElf(plain);
         VitaGameInstaller.Result inventory=new VitaGameInstaller.Result();
         inventory.modules.add("sce_module/test.suprx");
         inventory.modules.add("sce_module/encrypted.suprx");
@@ -24,7 +24,7 @@ public final class VitaBatchAnalyzerTest {
                         : new File(a[1]).getName().endsWith(".elf") ? "ELF32" : "SELF with no encrypted segments";
                     try(FileWriter w=new FileWriter(log,true)){w.write(kind+"\n");}
                 } else if(cmd.equals("extract")) {
-                    write(new File(a[2]),"ELF");
+                    writeSyntheticElf(new File(a[2]));
                 } else if(cmd.equals("emit")) {
                     write(new File(a[2]),"/* generated C */");
                     try(FileWriter w=new FileWriter(log,true)){w.write("trapped       3  (0.1%)\n");}
@@ -48,6 +48,30 @@ public final class VitaBatchAnalyzerTest {
         check(commands.stream().filter(s->s.startsWith("emit:")).count()==3,"expected three emit commands");
         System.out.println("PASS: main-first batch analysis, SELF extraction, ELF module, encrypted-module skip, metrics and manifest");
     }
+
+    private static void writeSyntheticElf(File file)throws Exception{
+        File parent=file.getParentFile(); if(parent!=null)parent.mkdirs();
+        try(RandomAccessFile out=new RandomAccessFile(file,"rw")){
+            out.setLength(0x300);
+            out.seek(0); out.write(new byte[]{0x7f,'E','L','F',1,1,1,0});
+            out.seek(18); write16(out,40);
+            out.seek(24); write32(out,0x20);
+            out.seek(28); write32(out,52);
+            out.seek(42); write16(out,32); write16(out,1);
+            out.seek(52); write32(out,1); write32(out,0x100); write32(out,0x81000000L);
+            write32(out,0); write32(out,0x200); write32(out,0x200); write32(out,5); write32(out,4);
+            out.seek(0x122); write16(out,0x0100);
+            out.seek(0x124); out.write("SyntheticP4G".getBytes("US-ASCII"));
+            out.seek(0x164); write32(out,0x80);
+        }
+    }
+    private static void write16(RandomAccessFile out,int value)throws Exception{
+        out.write(value&0xff);out.write((value>>>8)&0xff);
+    }
+    private static void write32(RandomAccessFile out,long value)throws Exception{
+        write16(out,(int)value);write16(out,(int)(value>>>16));
+    }
+
     private static void write(File f,String s)throws Exception{
         File p=f.getParentFile(); if(p!=null)p.mkdirs();
         try(FileWriter w=new FileWriter(f)){w.write(s);}
