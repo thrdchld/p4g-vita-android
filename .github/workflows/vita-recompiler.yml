@@ -33,12 +33,10 @@ jobs:
       - name: Set up Android NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            platforms;android-35
-            build-tools;35.0.0
+          packages: ''
 
       - name: Install Android NDK
-        run: sdkmanager 'ndk;28.2.13676358'
+        run: sdkmanager 'ndk;28.2.13676358' 'platforms;android-35' 'build-tools;35.0.0'
 
       - name: Fetch pinned Vita recompiler
         shell: bash
