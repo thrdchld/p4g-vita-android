@@ -100,10 +100,16 @@ PY
         --min-sdk-version 29 --target-sdk-version 35 "$st/res.zip"
     find "$la/java" "$st/gen" -name '*.java' > "$st/sources.txt"
     javac -nowarn -encoding UTF-8 --release 11 -cp "$jar" -d "$st/classes" @"$st/sources.txt"
-    (cd "$st/classes" && find . -name '*.class' > ../classes.txt && "$bt/d8" --release --min-api 30 --lib "$jar" --output .. @../classes.txt)
+    (cd "$st/classes" && find . -name '*.class' > ../classes.txt && "$bt/d8" --release --min-api 29 --lib "$jar" --output .. @../classes.txt)
     (cd "$st" && zip -q -j "$out/base.apk" classes.dex)
     if find "$out/lib" -type f -print -quit | grep -q .; then (cd "$out" && zip -q -r -9 base.apk lib); fi
     "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"
+    mkdir -p "$HOME/.android"
+    if [ ! -f "$HOME/.android/debug.keystore" ]; then
+        keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android \
+            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+    fi
     "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
         --out "$out/$game.apk" "$out/aligned.apk"
     "$bt/apksigner" verify "$out/$game.apk"
