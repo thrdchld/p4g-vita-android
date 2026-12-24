@@ -31,6 +31,7 @@ jobs:
           find games/p4g/java -name '*.java' > "$RUNNER_TEMP/p4g-sources.txt"
           echo tests/LauncherSettingsTest.java >> "$RUNNER_TEMP/p4g-sources.txt"
           echo tests/VitaModuleConfigTest.java >> "$RUNNER_TEMP/p4g-sources.txt"
+          echo tests/VitaModuleSymbolsTest.java >> "$RUNNER_TEMP/p4g-sources.txt"
           echo games/p4g/java/io/github/p4grecomp/VitaImportManifest.java >> "$RUNNER_TEMP/p4g-sources.txt"
           echo tests/java/VitaImportManifestTest.java >> "$RUNNER_TEMP/p4g-sources.txt"
           javac -encoding UTF-8 --release 8 -cp "$ANDROID_HOME/platforms/android-35/android.jar" \
@@ -39,6 +40,8 @@ jobs:
             io.github.p4grecomp.LauncherSettingsTest
           java -cp "$RUNNER_TEMP/p4g-classes:$ANDROID_HOME/platforms/android-35/android.jar" \
             io.github.p4grecomp.VitaModuleConfigTest
+          java -cp "$RUNNER_TEMP/p4g-classes:$ANDROID_HOME/platforms/android-35/android.jar" \
+            io.github.p4grecomp.VitaModuleSymbolsTest
           java -cp "$RUNNER_TEMP/p4g-classes:$ANDROID_HOME/platforms/android-35/android.jar" \
             io.github.p4grecomp.VitaImportManifestTest
       - name: Test saves, mods and installation
