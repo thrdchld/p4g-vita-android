@@ -1,18 +1,19 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+extern "C" {
 #include "vitarecomp/cpu.h"
 #include "vitarecomp/vfp.h"
 #include "vitarecomp/mem.h"
 #include "vitarecomp/dispatch.h"
 #include "vitarecomp/hle.h"
-
 uint32_t r0=0,r1=0,r2=0,r3=0,r4=0,r5=0,r6=0,r7=0;
 uint32_t r8=0,r9=0,r10=0,r11=0,r12=0,sp=0,lr=0;
 int flag_n=0,flag_z=0,flag_c=0,flag_v=0;
 vfp_reg vfp_s[32]={};
 int fpscr_n=0,fpscr_z=0,fpscr_c=0,fpscr_v=0;
 uint32_t vita_mem_bad_access=0;
+}
 static uint8_t guestMemory[0x20000];
 static uint32_t guestBase=0,guestSize=0,heapBase=0,heapSize=0,heapUsed=0;
 
