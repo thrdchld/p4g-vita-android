@@ -1,4 +1,6 @@
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include <android/log.h>
 #include <cassert>
 #include <cerrno>
@@ -31,8 +33,8 @@ uint32_t vita_mem_avail(uint32_t address){
  if(address<BASE||address>=BASE+sizeof(memory))return 0;
  return BASE+sizeof(memory)-address;
 }
-int __android_log_print(int,const char*,const char*,...){return 0;}
 }
+int __android_log_print(int,const char*,const char*,...){return 0;}
 static void guest_string(uint32_t address,const char *value){
  size_t n=strlen(value)+1;void *p=vita_mem_ptr(address,static_cast<uint32_t>(n));
  assert(p);memcpy(p,value,n);
