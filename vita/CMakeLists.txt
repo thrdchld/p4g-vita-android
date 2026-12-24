@@ -21,7 +21,6 @@ target_compile_features(vita_android_host PRIVATE cxx_std_17)
 target_compile_options(vita_android_host PRIVATE
     -Wall -Wextra -Wpedantic -fvisibility=hidden
 )
-target_link_libraries(vita_android_host PRIVATE vitarecomp android log)
 
 if(DEFINED VITA_SYNTHETIC_RECOMP_SOURCE)
     if(NOT EXISTS "${VITA_SYNTHETIC_RECOMP_SOURCE}")
@@ -48,7 +47,6 @@ if(DEFINED VITA_RECOMP_MODULE_DIR)
         target_include_directories(vita_generated_imports PRIVATE
             "${VITARECOMP_SOURCE_DIR}/include")
         target_compile_features(vita_generated_imports PRIVATE c_std_11)
-        target_link_libraries(vita_android_host PRIVATE vita_generated_imports)
     endif()
 
     target_sources(vita_android_host PRIVATE "${_module_c}")
@@ -59,4 +57,13 @@ if(DEFINED VITA_RECOMP_MODULE_DIR)
     if(VITA_ENABLE_SYNTHETIC_SMOKE)
         target_compile_definitions(vita_android_host PRIVATE VITA_SYNTHETIC_SMOKE=1)
     endif()
+endif()
+
+if(TARGET vita_generated_imports)
+    # Import stubs call into the runtime, so put their archive before the
+    # runtime archive for one-pass static linkers.
+    target_link_libraries(vita_android_host PRIVATE
+        vita_generated_imports vitarecomp android log)
+else()
+    target_link_libraries(vita_android_host PRIVATE vitarecomp android log)
 endif()
