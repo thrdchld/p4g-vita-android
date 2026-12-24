@@ -38,8 +38,9 @@ is intentional: existing HLE implementations in the runtime must satisfy their
 symbols before unresolved imports are filled by named trap defaults. At startup it
 reserves the ELF segments plus a 48 MiB guest heap and 4 MiB guest stack,
 initializes the SceLibc bump allocator and ARM stack pointer, registers the
-generated guest dispatch table, and transfers control to the module's parsed
-`module_start` address with zero-initialized arguments.
+generated guest dispatch table, runs every discovered `.init_array` constructor
+in order, and then transfers control to the module's parsed `module_start`
+address with zero-initialized arguments.
 
 **This is an experimental bring-up path, not a claim that P4G boots.** The
 first missing instruction or firmware import normally traps. The current

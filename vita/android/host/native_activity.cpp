@@ -12,6 +12,12 @@ extern "C" {
 #include "vitarecomp/mem.h"
 #include "vitarecomp/hle.h"
 void vita_register_functions(void);
+#ifndef VITA_INIT_ARRAY_ADDR
+#define VITA_INIT_ARRAY_ADDR 0u
+#endif
+#ifndef VITA_INIT_ARRAY_COUNT
+#define VITA_INIT_ARRAY_COUNT 0u
+#endif
 void vita_hle_malloc(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
@@ -299,6 +305,21 @@ void try_load_local_module(ANativeActivity* activity) {
 
 #ifdef VITA_RECOMP_MODULE
     vita_register_functions();
+    if (VITA_INIT_ARRAY_COUNT > 0) {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "Running %u static constructor(s) from .init_array at 0x%08X.",
+            VITA_INIT_ARRAY_COUNT, VITA_INIT_ARRAY_ADDR);
+        for (uint32_t i = 0; i < VITA_INIT_ARRAY_COUNT; ++i) {
+            uint32_t constructor = vita_read32(VITA_INIT_ARRAY_ADDR + i * 4u);
+            if (constructor == 0 || constructor == 0xFFFFFFFFu) continue;
+            r0 = 0;
+            r1 = 0;
+            vita_dispatch(0, constructor);
+        }
+    } else {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "No .init_array section was found; continuing to module_start.");
+    }
     r0 = 0;  // module_start argument size
     r1 = 0;  // module_start argument pointer
     __android_log_print(ANDROID_LOG_INFO, kTag,

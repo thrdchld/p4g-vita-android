@@ -16,9 +16,13 @@ final class VitaModuleConfig {
     static final class Info {
         final long startAddress;
         final String name;
-        Info(long startAddress, String name) {
+        final long initArrayAddress;
+        final int initArrayCount;
+        Info(long startAddress, String name, long initArrayAddress, int initArrayCount) {
             this.startAddress = startAddress;
             this.name = name;
+            this.initArrayAddress = initArrayAddress;
+            this.initArrayCount = initArrayCount;
         }
     }
 
@@ -40,6 +44,7 @@ final class VitaModuleConfig {
                 throw new IOException("Tabel program header ELF tidak valid.");
 
             long execOffset = -1, execVaddr = 0, execFilesz = 0;
+            List<long[]> loadRanges = new ArrayList<>();
             for (int i = 0; i < phnum; i++) {
                 long p = phoff + (long) i * phentsize;
                 if (readU32(in, p) != PT_LOAD) continue;
@@ -48,13 +53,14 @@ final class VitaModuleConfig {
                 long filesz = readU32(in, p + 16);
                 long memsz = readU32(in, p + 20);
                 long flags = readU32(in, p + 24);
-                if ((flags & PF_X) == 0) continue;
-                if (offset + filesz > in.length() || filesz > memsz)
-                    throw new IOException("Executable PT_LOAD memiliki batas yang tidak valid.");
+                if (offset + filesz > in.length() || filesz > memsz ||
+                        vaddr + memsz > 0x100000000L)
+                    throw new IOException("PT_LOAD memiliki batas yang tidak valid.");
+                loadRanges.add(new long[] {vaddr, memsz});
+                if ((flags & PF_X) == 0 || execOffset >= 0) continue;
                 execOffset = offset;
                 execVaddr = vaddr;
                 execFilesz = filesz;
-                break;
             }
             if (execOffset < 0) throw new IOException("ELF tidak memiliki executable PT_LOAD.");
 
@@ -85,7 +91,8 @@ final class VitaModuleConfig {
             long address = (execVaddr + moduleStart) & 0xFFFFFFFFL;
             if (address < execVaddr || address > 0xFFFFFFFFL)
                 throw new IOException("Alamat module_start overflow.");
-            return new Info(address, name);
+            long[] initArray = findInitArray(in, loadRanges);
+            return new Info(address, name, initArray[0], (int)initArray[1]);
         }
     }
 
@@ -96,11 +103,72 @@ final class VitaModuleConfig {
         File header = new File(outputDir, "vita_module_config.h");
         String content = "#pragma once\n" +
                 String.format(Locale.ROOT, "#define VITA_MODULE_START_ADDR 0x%08Xu\n", info.startAddress) +
-                "#define VITA_MODULE_NAME \"" + info.name + "\"\n";
+                "#define VITA_MODULE_NAME \"" + info.name + "\"\n" +
+                String.format(Locale.ROOT, "#define VITA_INIT_ARRAY_ADDR 0x%08Xu\n", info.initArrayAddress) +
+                String.format(Locale.ROOT, "#define VITA_INIT_ARRAY_COUNT %du\n", info.initArrayCount);
         try (java.io.Writer out = new java.io.OutputStreamWriter(
                 new java.io.FileOutputStream(header, false), StandardCharsets.UTF_8)) {
             out.write(content);
         }
+    }
+
+
+    private static long[] findInitArray(RandomAccessFile in, List<long[]> loadRanges)
+            throws IOException {
+        long fileLength = in.length();
+        if (fileLength < 52) return new long[] {0, 0};
+        long shoff = readU32(in, 32);
+        int shentsize = readU16(in, 46);
+        int shnum = readU16(in, 48);
+        int shstrndx = readU16(in, 50);
+        if (shoff == 0 || shnum == 0 || shentsize < 40 || shstrndx >= shnum ||
+                shoff + (long) shentsize * shnum > fileLength)
+            return new long[] {0, 0};
+
+        long stringHeader = shoff + (long) shstrndx * shentsize;
+        long stringOffset = readU32(in, stringHeader + 16);
+        long stringSize = readU32(in, stringHeader + 20);
+        if (stringOffset + stringSize > fileLength) return new long[] {0, 0};
+
+        for (int i = 0; i < shnum; i++) {
+            long section = shoff + (long) i * shentsize;
+            long nameOffset = readU32(in, section);
+            long type = readU32(in, section + 4);
+            long address = readU32(in, section + 12);
+            long offset = readU32(in, section + 16);
+            long size = readU32(in, section + 20);
+            long entrySize = readU32(in, section + 36);
+            String name = readSectionName(in, stringOffset, stringSize, nameOffset);
+            if (!".init_array".equals(name) && type != 14) continue;
+            if (size == 0 || size % 4 != 0 || (entrySize != 0 && entrySize != 4) ||
+                    offset + size > fileLength || address + size > 0x100000000L)
+                return new long[] {0, 0};
+            boolean mapped = false;
+            for (long[] range : loadRanges) {
+                if (address >= range[0] && address + size <= range[0] + range[1]) {
+                    mapped = true;
+                    break;
+                }
+            }
+            if (!mapped) return new long[] {0, 0};
+            long count = size / 4;
+            if (count > 10000) return new long[] {0, 0};
+            return new long[] {address, count};
+        }
+        return new long[] {0, 0};
+    }
+
+    private static String readSectionName(RandomAccessFile in, long tableOffset,
+                                          long tableSize, long nameOffset) throws IOException {
+        if (nameOffset < 0 || nameOffset >= tableSize) return "";
+        int max = (int)Math.min(128, tableSize - nameOffset);
+        byte[] bytes = new byte[max];
+        in.seek(tableOffset + nameOffset);
+        int n = in.read(bytes);
+        if (n <= 0) return "";
+        int length = 0;
+        while (length < n && bytes[length] != 0) length++;
+        return new String(bytes, 0, length, StandardCharsets.US_ASCII);
     }
 
     private static int readU8(RandomAccessFile in, long offset) throws IOException {
