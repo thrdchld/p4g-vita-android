@@ -25,6 +25,11 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /** Builds a bounded snapshot on demand. The game process does no work for the exporter. */
 final class DiagnosticLogs {
@@ -84,6 +89,86 @@ final class DiagnosticLogs {
             return new Exported(name, uri);
         } finally {
             if (!published) resolver.delete(uri, null, null);
+        }
+    }
+
+    /** Export generated C/header/manifest files only; original ELF/SELF game binaries are excluded. */
+    static Exported exportAnalysis(Context context) throws IOException {
+        File sourceRoot = new File(VitaGameInstaller.analysisDir(context), "latest");
+        if (!sourceRoot.isDirectory()) throw new IOException("Belum ada hasil analisis untuk diekspor.");
+        List<File> files = new ArrayList<>();
+        collectGeneratedSources(sourceRoot, sourceRoot, files);
+        if (files.isEmpty()) throw new IOException("Belum ada source C hasil recompilasi.");
+        long total = 0;
+        for (File file : files) {
+            total += file.length();
+            if (total > 512L * 1024 * 1024)
+                throw new IOException("Ukuran source melebihi batas ekspor 512 MiB.");
+        }
+
+        String name = "P4G-Vita-sources-" + new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US)
+                .format(new Date()) + ".zip";
+        ContentResolver resolver = context.getContentResolver();
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.Downloads.DISPLAY_NAME, name);
+        values.put(MediaStore.Downloads.MIME_TYPE, "application/zip");
+        values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        values.put(MediaStore.Downloads.IS_PENDING, 1);
+        Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        if (uri == null) throw new IOException("Tidak bisa membuat ZIP di Downloads.");
+        boolean published = false;
+        try {
+            OutputStream raw = resolver.openOutputStream(uri);
+            if (raw == null) throw new IOException("Tidak bisa membuka ZIP hasil analisis.");
+            try (ZipOutputStream zip = new ZipOutputStream(raw)) {
+                byte[] buffer = new byte[64 * 1024];
+                zip.putNextEntry(new ZipEntry("README.txt"));
+                zip.write(("P4G Vita static recompilation output\n" +
+                    "Contains generated C source, import stubs, headers and analysis manifests only.\n" +
+                    "Original ELF/SELF/VPK game files and per-module binary inputs are intentionally excluded.\n" +
+                    "This is not a playable Android library; firmware/HLE and runtime integration remain incomplete.\n")
+                    .getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+                String rootPath = sourceRoot.getCanonicalPath() + File.separator;
+                for (File file : files) {
+                    String canonical = file.getCanonicalPath();
+                    if (!canonical.startsWith(rootPath)) throw new IOException("File source keluar dari folder analisis.");
+                    String entryName = sourceRoot.toPath().relativize(file.toPath()).toString()
+                            .replace(File.separatorChar, '/');
+                    zip.putNextEntry(new ZipEntry(entryName));
+                    try (InputStream in = new FileInputStream(file)) {
+                        for (int n; (n = in.read(buffer)) != -1;) zip.write(buffer, 0, n);
+                    }
+                    zip.closeEntry();
+                }
+                zip.finish();
+            }
+            values.clear();
+            values.put(MediaStore.Downloads.IS_PENDING, 0);
+            if (resolver.update(uri, values, null, null) != 1)
+                throw new IOException("Tidak bisa menerbitkan ZIP source.");
+            published = true;
+            return new Exported(name, uri);
+        } finally {
+            if (!published) resolver.delete(uri, null, null);
+        }
+    }
+
+    private static void collectGeneratedSources(File root, File dir, List<File> files) throws IOException {
+        File[] children = dir.listFiles();
+        if (children == null) throw new IOException("Tidak bisa membaca folder hasil analisis: " + dir);
+        java.util.Arrays.sort(children, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        String prefix = root.getCanonicalPath() + File.separator;
+        for (File child : children) {
+            if (!child.getCanonicalPath().startsWith(prefix))
+                throw new IOException("File source mengarah ke luar folder analisis.");
+            if (child.isDirectory()) {
+                collectGeneratedSources(root, child, files);
+            } else if (child.isFile()) {
+                String lower = child.getName().toLowerCase(Locale.ROOT);
+                if (lower.endsWith(".c") || lower.endsWith(".h") ||
+                    lower.endsWith(".tsv") || lower.endsWith(".txt")) files.add(child);
+            }
         }
     }
 
