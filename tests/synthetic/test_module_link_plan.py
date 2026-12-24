@@ -46,14 +46,14 @@ def fixture(path: pathlib.Path, name: str, is_provider: bool):
         struct.pack_into("<IIIII", seg, 0x20C, 0xAABBCCDD, data_base + 0x10,
                          data_base + 0x20, 0, data_base + 0x24)
     else:
-        struct.pack_into("<I", seg, 0x310, 0x11111111)
+        struct.pack_into("<I", data, 0x20, 0x11111111)
         struct.pack_into("<I", data, 0x24, base + 0x190)
         struct.pack_into("<HHHHI", seg, 0x200, 0x34, 1, 0, 1, 0)
         # 0x34 import layout: library NID/name/NID table/stub table.
         struct.pack_into("<I", seg, 0x210, 0xAABBCCDD)
-        struct.pack_into("<I", seg, 0x214, base + 0x300)
-        struct.pack_into("<I", seg, 0x21C, base + 0x310)
-        struct.pack_into("<I", seg, 0x220, base + 0x314)
+        struct.pack_into("<I", seg, 0x214, data_base + 0x10)
+        struct.pack_into("<I", seg, 0x21C, data_base + 0x20)
+        struct.pack_into("<I", seg, 0x220, data_base + 0x24)
     path.write_bytes(image)
 
 
