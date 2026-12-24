@@ -17,32 +17,36 @@ Vita ARMv7 / Thumb-2 code
 
 The guest instruction set and Android host ABI are different concerns. A 64-bit Android device should run the generated native code as an `arm64-v8a` application; changing the app to `armeabi-v7a` is not the solution to guest ARMv7 instructions.
 
-The initial recompiler foundation uses the external [vitarecomp](https://github.com/sp00nznet/vitarecomp) toolkit at a pinned revision. Its code is fetched during CI rather than copied into this repository.
+The initial recompiler foundation uses the external [vitarecomp](https://github.com/sp00nznet/vitarecomp) toolkit at a pinned revision. CI fetches it at a fixed commit and builds the runtime as part of the Android host.
 
 ## Current status
 
 - [x] Pinned ARMv7/Thumb-2 recompiler build and upstream synthetic tests in GitHub Actions.
 - [x] Synthetic ARM/Thumb → C host execution and Android ARM64 cross-compilation test.
-- [x] Isolated Android ARM64 NativeActivity host library build.
-- [x] Package and verify a minimal NativeActivity APK in CI.\n- [ ] Install the `vita-android-host-debug-apk` Actions artifact and test it on a physical device.
-- [ ] Connect the Vita recompiler runtime, module loader, HLE, and GXM renderer.
-- [ ] Establish Persona 4 Golden Vita compatibility.
-- [ ] Physical-device gameplay validation.
+- [x] Isolated Android ARM64 NativeActivity host.
+- [x] Android host links the pinned Vita runtime.
+- [x] Native host can map PT_LOAD segments from a local decrypted ARM ELF into guest memory.
+- [x] Synthetic ELF loader test verifies segment bytes and zero-filled BSS.
+- [x] Package and verify a minimal NativeActivity APK in CI.
+- [ ] Install the APK and verify it on a physical device.
+- [ ] Execute recompiled guest code inside the Android host.
+- [ ] Implement Vita module startup, HLE, and GXM rendering.
+- [ ] Establish Persona 4 Golden compatibility.
 
-The **Vita ARMv7 recompiler foundation** workflow builds the pinned toolkit, tests a synthetic Thumb-to-C conversion and host execution, cross-compiles the output for Android ARM64, and builds the isolated NativeActivity host library. It packages a minimal host APK, but does not prove device execution or establish P4G compatibility.
+The Android host looks for a locally supplied ARM ELF at its app-private path `vita/eboot.elf`. It only maps the ELF segments into guest memory. It does not execute the module, handle encrypted SELF/NoNpDrm input, or boot the game.
 
 ## Important boundaries
 
 - The Vita CPU recompiler, Android host, and game-specific HLE/GXM runtime are separate workstreams.
 - The inherited Switch NVN/Vulkan runtime and Vita3K-derived shader experiment are not evidence of Vita CPU recompilation.
 - The upstream recompiler does not decrypt retail NoNpDrm executables or derive keys. This project will not implement key extraction or decryption bypasses.
-- Public CI uses synthetic fixtures only. Game dumps, keys, generated game code, and game-derived assets must remain local and must never be uploaded as workflow artifacts.
+- Public CI uses synthetic fixtures only. Game dumps, keys, generated code, and game-derived assets must remain local and must never be uploaded as workflow artifacts.
 
 ## Development plan
 
 See [docs/VITA-ANDROID-ROADMAP.md](docs/VITA-ANDROID-ROADMAP.md) for architecture, limitations, and staged milestones.
 
-See [vita/README.md](vita/README.md) for the isolated Android host shell and its current limitations.
+See [vita/README.md](vita/README.md) for host build instructions and the local ELF loading boundary.
 
 ## License and attribution
 

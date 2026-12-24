@@ -1,12 +1,93 @@
 #include <android/log.h>
 #include <android/native_activity.h>
 
+#include "vitarecomp/loader.h"
+#include "vitarecomp/mem.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
 namespace {
 
 constexpr char kTag[] = "VitaAndroidHost";
+constexpr uint32_t kMaxGuestMemory = 256u * 1024u * 1024u;
+bool g_guest_memory_ready = false;
+
+bool is_arm_elf32(const char* path) {
+    FILE* file = std::fopen(path, "rb");
+    if (!file) return false;
+
+    uint8_t header[20] = {};
+    const size_t read = std::fread(header, 1, sizeof(header), file);
+    std::fclose(file);
+
+    if (read != sizeof(header)) return false;
+    if (header[0] != 0x7F || header[1] != 'E' ||
+        header[2] != 'L' || header[3] != 'F') return false;
+
+    // ELFCLASS32, little-endian, current ident version, EM_ARM.
+    const uint16_t machine = static_cast<uint16_t>(header[18]) |
+                             (static_cast<uint16_t>(header[19]) << 8);
+    return header[4] == 1 && header[5] == 1 && header[6] == 1 &&
+           machine == 40;
+}
+
+void try_load_local_module(ANativeActivity* activity) {
+    if (!activity || !activity->internalDataPath) return;
+
+    char path[1024] = {};
+    const int written = std::snprintf(path, sizeof(path),
+        "%s/vita/eboot.elf", activity->internalDataPath);
+    if (written <= 0 || static_cast<size_t>(written) >= sizeof(path)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Local module path is too long.");
+        return;
+    }
+
+    if (!is_arm_elf32(path)) {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "No local decrypted ARM32 ELF found at %s; no game module loaded.", path);
+        return;
+    }
+
+    vita_load_info info = {};
+    if (vita_probe_elf(path, &info) != 0 ||
+        info.segments <= 0 || info.highest <= info.lowest) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Rejected local ELF: segment probe failed.");
+        return;
+    }
+
+    const uint32_t span = info.highest - info.lowest;
+    if (span == 0 || span > kMaxGuestMemory) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Rejected local ELF: guest segment span is outside the 256 MiB limit.");
+        return;
+    }
+
+    if (vita_mem_init(info.lowest, span) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Could not reserve guest memory for local ELF.");
+        return;
+    }
+
+    if (vita_load_elf(path, &info) != 0) {
+        vita_mem_free();
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Local ELF segment loading failed; guest memory released.");
+        return;
+    }
+
+    g_guest_memory_ready = true;
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Loaded %d PT_LOAD segment(s) into guest memory: 0x%08X-0x%08X (%u bytes). "
+        "Module execution is not enabled.",
+        info.segments, info.lowest, info.highest, span);
+}
 
 void on_start(ANativeActivity*) {
-    __android_log_print(ANDROID_LOG_INFO, kTag, "NativeActivity started; Vita runtime is not connected yet.");
+    __android_log_print(ANDROID_LOG_INFO, kTag, "NativeActivity started.");
 }
 
 void on_resume(ANativeActivity*) {
@@ -22,6 +103,12 @@ void on_stop(ANativeActivity*) {
 }
 
 void on_destroy(ANativeActivity*) {
+    if (g_guest_memory_ready) {
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+                            "Guest memory released.");
+    }
     __android_log_print(ANDROID_LOG_INFO, kTag, "NativeActivity destroyed.");
 }
 
@@ -46,7 +133,8 @@ void on_input_destroyed(ANativeActivity*, AInputQueue*) {
 extern "C" __attribute__((visibility("default")))
 void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
     if (!activity || !activity->callbacks) {
-        __android_log_print(ANDROID_LOG_ERROR, kTag, "Invalid NativeActivity initialization.");
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+                            "Invalid NativeActivity initialization.");
         return;
     }
 
@@ -61,5 +149,6 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
     activity->callbacks->onInputQueueDestroyed = on_input_destroyed;
 
     __android_log_print(ANDROID_LOG_INFO, kTag,
-                        "Vita Android host shell loaded (arm64-v8a). No Vita modules are loaded.");
+                        "Vita Android host shell loaded (arm64-v8a).");
+    try_load_local_module(activity);
 }

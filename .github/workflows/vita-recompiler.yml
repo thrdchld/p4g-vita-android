@@ -65,6 +65,11 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
             --output-on-failure --no-tests=error
 
+      - name: Test synthetic Vita ELF loading
+        run: |
+          python3 tests/synthetic/test_synthetic_loader.py \
+            "$RUNNER_TEMP/vitarecomp" "$RUNNER_TEMP/synthetic-loader"
+
       - name: Verify recompiler executable
         shell: bash
         run: |
@@ -74,7 +79,7 @@ jobs:
           test -s "$tool"
           echo "Built ARMv7/Thumb-2 tool: $tool"
 
-      - name: Build isolated Vita Android NativeActivity host
+      - name: Build Vita Android NativeActivity host with runtime
         shell: bash
         run: |
           set -euo pipefail
@@ -82,12 +87,14 @@ jobs:
           cmake -S vita -B "$RUNNER_TEMP/vita-android-host" \
             -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DVITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/vita-android-host" --target vita_android_host --parallel 2
           so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"
           readelf -h "$so" | grep -q 'AArch64'
           nm -D --defined-only "$so" | grep -q 'ANativeActivity_onCreate'
-          echo "PASS: isolated NativeActivity host built for Android ARM64"
+          nm -D "$so" | grep -q 'vita_probe_elf'
+          echo "PASS: Android ARM64 host links the Vita runtime and ELF loader"
 
       - name: Package and verify minimal NativeActivity APK
         shell: bash

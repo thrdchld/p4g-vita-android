@@ -1,32 +1,38 @@
-# Vita Android host shell
+# Vita Android host
 
 This directory is intentionally isolated from the inherited Nintendo Switch runtime.
 
 ## What exists
 
-- A standalone Android NDK CMake target: `vita_android_host`.
+- An Android NDK NativeActivity target for `arm64-v8a`.
+- The pinned `vitarecomp` runtime linked into the host.
 - NativeActivity lifecycle, native-window, and input-queue callbacks.
-- An `arm64-v8a`-only build guard.
-- A CI check that the resulting shared library is AArch64 and exports Android's `ANativeActivity_onCreate` entry point.
+- An optional local ELF32 ARM module segment loader.
+- CI tests for synthetic ELF segment mapping and BSS initialization.
 
-## What does not exist yet
+## Local module input
 
-- A minimal NativeActivity APK is packaged by `android/build_apk.sh`; it contains only the host library and no game data.
-- No Vita ELF/module loader is connected.
-- No ARMv7 recompiler output is linked into this library.
-- No Vita kernel/HLE services, GXM renderer, audio backend, or game input mapping exists.
-- The lifecycle callbacks only log events; they do not start a game.
+The host checks this app-private path on startup:
+
+```
+<internalDataPath>/vita/eboot.elf
+```
+
+The file must be an already decrypted, little-endian ELF32 ARM module. This loader does not decrypt SELF/NoNpDrm files or derive keys. It probes PT_LOAD segments, refuses a guest segment span above 256 MiB, reserves guest memory, and loads segment bytes while zero-filling BSS.
+
+The module is **not executed**. There is no relocation/import resolution, `module_start` call, kernel/HLE implementation, GXM renderer, audio backend, or game input mapping yet. A successful load only proves that the ELF's loadable segments fit and can be copied into the guest-memory abstraction.
 
 ## Build
 
-Use Android NDK 28.2.13676358:
+Use Android NDK 28.2.13676358 and set `VITARECOMP_SOURCE_DIR` to a checkout of the pinned vitarecomp revision:
 
 ```sh
 cmake -S vita -B build/vita-android \
   -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
   -DANDROID_ABI=arm64-v8a \
-  -DANDROID_PLATFORM=android-29
+  -DANDROID_PLATFORM=android-29 \
+  -DVITARECOMP_SOURCE_DIR=/path/to/vitarecomp
 cmake --build build/vita-android --target vita_android_host
 ```
 
-The native build output is `libvita_android_host.so`. Package it with `bash vita/android/build_apk.sh <path-to-so> <output.apk>`. The APK is signed with a temporary CI/debug key and is not a release-signed app. CI uploads it as the `vita-android-host-debug-apk` artifact for a short physical-device smoke test. Game files, generated code, keys, and private assets are not needed for this target and must not be added to public CI.
+The native build output is `libvita_android_host.so`. Package it with `bash vita/android/build_apk.sh <path-to-so> <output.apk>`. The APK is signed with a temporary CI/debug key and is not a release-signed app. Public CI uses synthetic fixtures only; never commit game dumps, keys, generated game code, or private assets.
