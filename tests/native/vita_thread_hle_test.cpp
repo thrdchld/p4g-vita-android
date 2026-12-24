@@ -41,13 +41,20 @@ extern "C" void vita_hle_malloc(void) {
     if(size==0||size>heapSize||heapUsed>heapSize-size){r0=0;return;}
     r0=heapBase+heapUsed;heapUsed+=size;
 }
+extern "C" void vita_hle_sceKernelSignalSema(void);
 extern "C" void vita_dispatch(uint32_t,uint32_t address) {
-    r0=((address&~1u)==0x81000080u)?42u:0u;
+    if((address&~1u)==0x81000084u) {
+        uint32_t semaId=r1;
+        r0=semaId;r1=1;vita_hle_sceKernelSignalSema();r0=42u;
+    } else {
+        r0=((address&~1u)==0x81000080u)?42u:0u;
+    }
 }
 extern "C" uint32_t vita_dispatch_hits(void){return 0;}
 extern "C" uint32_t vita_dispatch_misses(void){return 0;}
 
 extern "C" int vita_hle_thread_smoke(uint32_t entry);
+extern "C" int vita_hle_thread_sync_smoke(uint32_t entry);
 
 int main() {
     const int rc=vita_hle_thread_smoke(0x81000080u);
@@ -55,6 +62,11 @@ int main() {
         std::fprintf(stderr,"FAIL: thread HLE smoke returned %d\n",rc);
         return 1;
     }
-    std::puts("PASS: cooperative Vita thread HLE create/start/wait/delete.");
+    const int syncRc=vita_hle_thread_sync_smoke(0x81000084u);
+    if(syncRc!=0) {
+        std::fprintf(stderr,"FAIL: thread/semaphore HLE smoke returned %d\\n",syncRc);
+        return 1;
+    }
+    std::puts("PASS: cooperative Vita thread and semaphore HLE create/start/wait/delete.");
     return 0;
 }
