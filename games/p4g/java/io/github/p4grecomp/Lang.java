@@ -17,6 +17,28 @@ final class Lang {
     private static String language = "id";
 
     static {
+        addId("Launcher settings", "Pengaturan launcher");
+        addId("Language and orientation", "Bahasa dan orientasi");
+        addId("Launcher language", "Bahasa launcher");
+        addId("Launcher orientation", "Orientasi launcher");
+        addId("Landscape", "Lanskap");
+        addId("Portrait", "Potret");
+        addId("Reset settings", "Atur ulang pengaturan");
+        addId("Reset", "Atur ulang");
+        addId("Reset the launcher language and orientation?", "Atur ulang bahasa dan orientasi launcher?");
+        addId("Cancel", "Batal");
+        addId("Choose", "Pilih");
+        addId("Save", "Simpan");
+        addId("Close", "Tutup");
+        addId("Open", "Buka");
+        addId("Game package", "Paket game");
+        addId("Installed game", "Game terpasang");
+        addId("Not selected", "Belum dipilih");
+        addId("Import VPK", "Impor VPK");
+        addId("Analyze & recompile", "Analisis & recompilasi");
+        addId("Diagnostic logs", "Log diagnostik");
+        addId("Note: recompilation produces C source and reports. A complete Vita runtime, HLE, GXM renderer, and Play action are not available yet.",
+                "Catatan: recompilasi menghasilkan source C dan laporan. Runtime Vita lengkap, HLE, renderer GXM, dan fungsi Play belum tersedia.");
         add("Launcher settings", "Configuración del launcher", "Paramètres du launcher", "Launcher-Einstellungen");
         add("Language and orientation", "Idioma y orientación", "Langue et orientation", "Sprache und Ausrichtung");
         add("Launcher language", "Idioma del launcher", "Langue du launcher", "Launcher-Sprache");
@@ -162,7 +184,7 @@ final class Lang {
 
     static void load(Context context) {
         language = normalize(context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
-                .getString("language", "en"));
+                .getString("language", "id"));
     }
 
     static String[] names() { return NAMES.clone(); }
@@ -208,6 +230,6 @@ final class Lang {
 
     private static String normalize(String code) {
         if (code != null) for (String supported : CODES) if (supported.equals(code)) return code;
-        return "en";
+        return "id";
     }
 }
