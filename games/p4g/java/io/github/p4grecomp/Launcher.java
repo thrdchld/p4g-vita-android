@@ -439,11 +439,13 @@ public class Launcher extends Activity {
             hasExecutable=VitaGameInstaller.mainExecutable(this)!=null;
             File analysisLatest=new File(VitaGameInstaller.analysisDir(this),"latest");
             File analyzedElf=new File(analysisLatest,"eboot.elf");
+            File analyzedBin=new File(analysisLatest,"eboot.bin");
             File generatedSource=new File(analysisLatest,"recomp_funcs.c");
             File moduleConfig=new File(analysisLatest,"vita_module_config.h");
             File importStubs=new File(analysisLatest,"recomp_funcs_imports");
             File nativeHost=new File(getApplicationInfo().nativeLibraryDir,"libp4g.so");
-            vitaRuntimeReady=VitaGameInstaller.installed(this)&&analyzedElf.isFile()
+            vitaRuntimeReady=VitaGameInstaller.installed(this)
+                    &&(analyzedElf.isFile()||analyzedBin.isFile())
                     &&generatedSource.isFile()&&moduleConfig.isFile()
                     &&importStubs.isDirectory()&&nativeHost.isFile();
         }catch(Exception ignored){}

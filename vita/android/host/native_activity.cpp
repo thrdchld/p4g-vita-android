@@ -274,7 +274,9 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     bool found = false;
     const char* relative_paths[] = {
         "vita/analysis/latest/eboot.elf",
-        "vita/eboot.elf"
+        "vita/analysis/latest/eboot.bin",
+        "vita/eboot.elf",
+        "vita/eboot.bin"
     };
 
     for (const char* root : roots) {
