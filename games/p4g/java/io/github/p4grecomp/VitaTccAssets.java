@@ -22,10 +22,10 @@ final class VitaTccAssets {
     static File install(Context context) throws IOException {
         File root = new File(VitaGameInstaller.root(context), "tcc-headers");
         File marker = new File(root, ".version");
-        File tccHeader = new File(root, "tcc/android-include/stdint.h");
+        File androidStdintHeader = new File(root, "tcc/android-include/stdint.h");
         File vitaHeader = new File(root, "vitarecomp/recomp_rt.h");
         File androidMathHeader = new File(root, "tcc/android-include/math.h");
-        if (marker.isFile() && tccHeader.isFile() && vitaHeader.isFile() && androidMathHeader.isFile()) {
+        if (marker.isFile() && androidStdintHeader.isFile() && vitaHeader.isFile() && androidMathHeader.isFile()) {
             String installed = new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8);
             if (VERSION.equals(installed)) return root;
         }
