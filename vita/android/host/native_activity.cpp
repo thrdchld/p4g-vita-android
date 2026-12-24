@@ -15,6 +15,11 @@ extern "C" {
 void vita_register_functions(void);
 #ifdef VITA_HAS_TCC
 int vita_tcc_android_smoke(void);
+int vita_tcc_compile_module(const char* moduleDir, const char* tccRoot,
+                            const char* vitaInclude, uint32_t* entry,
+                            uint32_t* initArrayAddress, uint32_t* initArrayCount,
+                            char* error, size_t errorCapacity);
+void vita_tcc_module_release(void);
 #endif
 void vita_hle_thread_enter_main(uint32_t stackBase, uint32_t stackSize, uint32_t entry);
 void vita_hle_thread_leave_main(void);
@@ -367,6 +372,92 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "module_start returned r0=%u; dispatch hits=%u misses=%u traps=%u.",
         moduleStartResult, moduleStartHits, moduleStartMisses, moduleStartTraps);
+#elif defined(VITA_HAS_TCC)
+    char moduleDir[1024] = {};
+    char tccRoot[1024] = {};
+    char vitaInclude[1024] = {};
+    const char* dataRoot = (externalRoot && externalRoot[0])
+        ? externalRoot : internalRoot;
+    const char* slash = std::strrchr(path, '/');
+    if (!dataRoot || !slash || slash == path) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "TCC module paths are unavailable; cannot compile generated source.");
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
+    const size_t moduleDirLength = static_cast<size_t>(slash - path);
+    if (moduleDirLength >= sizeof(moduleDir)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "TCC module directory path is too long.");
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
+    std::memcpy(moduleDir, path, moduleDirLength);
+    moduleDir[moduleDirLength] = 0;
+    const int tccLength = std::snprintf(tccRoot, sizeof(tccRoot),
+        "%s/vita/tcc-headers/tcc", dataRoot);
+    const int vitaLength = std::snprintf(vitaInclude, sizeof(vitaInclude),
+        "%s/vita/tcc-headers", dataRoot);
+    if (tccLength <= 0 || static_cast<size_t>(tccLength) >= sizeof(tccRoot) ||
+        vitaLength <= 0 || static_cast<size_t>(vitaLength) >= sizeof(vitaInclude)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "TCC header directory path is too long.");
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
+
+    uint32_t moduleStart = 0, initArrayAddress = 0, initArrayCount = 0;
+    char compileError[512] = {};
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "TCC_MODULE_BUILD_START: compiling generated C in bounded object units.");
+    if (vita_tcc_compile_module(moduleDir, tccRoot, vitaInclude,
+            &moduleStart, &initArrayAddress, &initArrayCount,
+            compileError, sizeof(compileError)) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "TCC_MODULE_BUILD_FAILED: %s", compileError);
+        vita_tcc_module_release();
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
+
+    vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
+                               moduleStart);
+    if (initArrayCount > 0) {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "Running %u static constructor(s) from .init_array at 0x%08X.",
+            initArrayCount, initArrayAddress);
+        for (uint32_t i = 0; i < initArrayCount; ++i) {
+            uint32_t constructor = vita_read32(initArrayAddress + i * 4u);
+            if (constructor == 0 || constructor == 0xFFFFFFFFu) continue;
+            r0 = 0;
+            r1 = 0;
+            vita_dispatch(0, constructor);
+        }
+    } else {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "No .init_array entries; continuing to module_start.");
+    }
+    r0 = 0;
+    r1 = 0;
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Entering dynamically compiled module_start at 0x%08X.", moduleStart);
+    vita_dispatch(0, moduleStart);
+    const uint32_t moduleStartResult = r0;
+    const uint32_t moduleStartHits = vita_dispatch_hits();
+    const uint32_t moduleStartMisses = vita_dispatch_misses();
+    const uint32_t moduleStartTraps = vita_trap_count();
+    vita_hle_thread_leave_main();
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "TCC module_start returned r0=%u; dispatch hits=%u misses=%u traps=%u.",
+        moduleStartResult, moduleStartHits, moduleStartMisses, moduleStartTraps);
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,
         "ELF mapped, but no generated module is linked; execution skipped.");
@@ -461,6 +552,9 @@ void on_destroy(ANativeActivity*) {
                 "Guest workers are still active; retaining guest memory to avoid use-after-free. Force-stop the app to terminate them.");
         } else {
             vita_hle_thread_reset();
+#ifdef VITA_HAS_TCC
+            vita_tcc_module_release();
+#endif
             vita_hle_sysmem_reset();
             vita_mem_free();
             g_guest_memory_ready = false;
