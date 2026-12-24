@@ -202,11 +202,13 @@ static uint64_t monotonicMicroseconds() {
     return static_cast<uint64_t>(ts.tv_sec)*1000000ull+static_cast<uint64_t>(ts.tv_nsec)/1000ull;
 }
 
-extern "C" void vita_hle_thread_enter_main(void) {
+extern "C" void vita_hle_thread_enter_main(uint32_t stackBase,uint32_t stackSize) {
     pthread_mutex_lock(&g_guestExecutionMutex);
     if(!g_mainSyncInitialized){pthread_mutex_init(&g_mainThread.mutex,nullptr);pthread_cond_init(&g_mainThread.condition,nullptr);g_mainSyncInitialized=true;}
     g_mainThread.used=true;g_mainThread.mainThread=true;g_mainThread.started=true;g_mainThread.finished=false;
-    g_mainThread.id=1;g_mainThread.priority=0x10000100;g_currentThread=&g_mainThread;saveContext(&g_mainThread.context);
+    g_mainThread.id=1;g_mainThread.priority=0x10000100;
+    g_mainThread.stackBase=stackBase;g_mainThread.stackSize=stackSize;
+    g_currentThread=&g_mainThread;saveContext(&g_mainThread.context);
 }
 extern "C" void vita_hle_thread_leave_main(void) {
     if(g_currentThread!=&g_mainThread)return;saveContext(&g_mainThread.context);
@@ -422,7 +424,7 @@ extern "C" void vita_hle_sceKernelDeleteEventFlag(void) {
 /** Host-only sync smoke: the worker signals a semaphore before returning. */
 extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
-    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main();
+    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main(0x8101F000u,0x1000u);
     r0=0x81000020u;r1=0;r2=0;r3=1;vita_hle_sceKernelCreateSema();
     uint32_t semaId=r0;
     if(semaId<0x300u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
@@ -444,7 +446,7 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
 /** CI-only real-thread smoke using a synthetic translated entry point. */
 extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
-    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main();
+    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main(0x8101F000u,0x1000u);
     const uint32_t status=0x81000060u;
     vita_write32(status,0);
     r0=0x81000020u;r1=entry;r2=0x10000100u;r3=0x1000u;vita_hle_sceKernelCreateThreadForUser();
