@@ -42,9 +42,35 @@ module's parsed `module_start` address with zero-initialized arguments.
 first missing instruction or firmware import normally traps. The current
 runtime still lacks broad `sceKernel`, `SceLibc`, `SceLibm`, and `SceGxm`
 coverage, relocations for some module types, full NEON, and graphics/audio.
-The first runtime stop is diagnostic evidence for the next compatibility work.
+The first runtime stop is diagnostic evidence for the next compatibility work. On Android, upstream stderr traps are replaced with Android logcat diagnostics. Every fatal stop is tagged with `RUNTIME_TRAP`, a category, guest PC, and the missing instruction/import/indirect target. The host intentionally aborts at the first unsupported operation: continuing would execute with invalid guest state and produce misleading follow-up errors.
 
 ## Android host without game data
 
 CI builds a synthetic-only APK. It embeds an original Thumb function, runs it,
 and checks the result. It never contains game data or generated P4G code.
+
+## Collecting a device test log
+
+Install the APK, place your own already-decrypted module at the app-private
+path `files/vita/eboot.elf`, and launch the app. Capture diagnostics from a
+computer with Android platform-tools:
+
+```sh
+adb logcat -c
+adb shell am force-stop org.thrdchld.vitaandroidhost
+adb shell monkey -p org.thrdchld.vitaandroidhost 1
+adb logcat -d -v threadtime -s VitaAndroidHost:E VitaAndroidHost:F
+```
+
+For a complete report including startup information:
+
+```sh
+adb logcat -d -v threadtime | grep -E 'VitaAndroidHost|AndroidRuntime|DEBUG'
+```
+
+Interpret the first `RUNTIME_TRAP` line as the primary blocker:
+- `UNIMPLEMENTED_FIRMWARE_IMPORT`: implement or correctly bind the named Vita firmware function/NID.
+- `UNRESOLVED_INDIRECT_CALL`: discover/recompile the missing guest function or resolve a function pointer/relocation.
+- `UNIMPLEMENTED_INSTRUCTION`: add correct ARM/Thumb instruction translation.
+
+Do not use later crash lines as independent bugs until the first blocker is fixed.

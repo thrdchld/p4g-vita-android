@@ -16,7 +16,15 @@ endif()
 
 add_subdirectory("${VITARECOMP_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/vitarecomp")
 
-add_library(vita_android_host SHARED android/host/native_activity.cpp)
+# Replace upstream stderr traps with Android logcat diagnostics.
+get_target_property(_vita_runtime_sources vitarecomp SOURCES)
+list(FILTER _vita_runtime_sources EXCLUDE REGEX "(^|/)trap\\.c$")
+set_target_properties(vitarecomp PROPERTIES SOURCES "${_vita_runtime_sources}")
+
+add_library(vita_android_host SHARED
+    android/host/native_activity.cpp
+    android/host/android_traps.cpp
+)
 target_compile_features(vita_android_host PRIVATE cxx_std_17)
 target_compile_options(vita_android_host PRIVATE
     -Wall -Wextra -Wpedantic -fvisibility=hidden

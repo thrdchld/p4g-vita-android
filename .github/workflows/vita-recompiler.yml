@@ -119,6 +119,9 @@ jobs:
           readelf -h "$so" | grep -q 'AArch64'
           nm -D --defined-only "$so" | grep -q 'ANativeActivity_onCreate'
           nm "$so" | grep -q 'vita_func_81000080'
+          nm "$so" | grep -q 'vita_trap_import'
+          nm "$so" | grep -q 'vita_trap_indirect'
+          nm "$so" | grep -q 'vita_trap_unimpl'
           nm -D "$so" | grep -q 'vita_probe_elf'
           echo "PASS: Android ARM64 host contains generated Vita Thumb function and runtime"
 
