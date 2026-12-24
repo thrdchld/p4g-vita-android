@@ -320,7 +320,7 @@ final class VitaGameInstaller {
         for(int i=0;i<count;i++){
             int p=20+i*16;if(p+16>b.length)break;
             long ko=u16(b,p),len=u32(b,p+4),doff=u32(b,p+12);
-            int fmt=u16(b,p+2);long ks=keyOff+ko,ds=dataOff+doff;
+            int fmt=(int)u16(b,p+2);long ks=keyOff+ko,ds=dataOff+doff;
             if(ks<0||ks>=dataOff||ds<0||len<=0||ds+len>b.length)continue;
             int ke=(int)ks;while(ke<dataOff&&b[ke]!=0)ke++;
             String key=new String(b,(int)ks,ke-(int)ks,StandardCharsets.US_ASCII);

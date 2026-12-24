@@ -88,7 +88,7 @@ endif()
 
 
 # On-device static recompilation CLI. The upstream command-line entry point is
-// embedded behind JNI so no shell or executable-permission workaround is needed.
+# embedded behind JNI so no shell or executable-permission workaround is needed.
 set(_armrecomp_dir "${VITARECOMP_SOURCE_DIR}/tools/armrecomp")
 add_library(vita_recomp_cli SHARED
     android/host/armrecomp_jni.c
