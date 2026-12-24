@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build recompiler and isolated Android host
+    name: Build recompiler, Android JNI CLI and isolated host
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:

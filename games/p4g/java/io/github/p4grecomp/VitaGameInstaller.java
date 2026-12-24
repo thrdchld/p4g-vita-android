@@ -179,7 +179,7 @@ final class VitaGameInstaller {
                 }
                 if(copied!=total) throw new IOException("Ukuran total hasil ekstraksi tidak cocok.");
                 result.bytes=copied; result.entryCount=entries.size();
-                report(listener,"Memeriksa executable dan modul",88,copied,total,"Membaca param.sfo dan memindai executable Vita.");
+                report(listener,"Memeriksa executable dan modul",-2,copied,total,"Membaca param.sfo dan memindai executable Vita.");
                 inspect(stage,result);
                 checkCancelled(cancelled);
                 writeInventory(stage,result);

@@ -30,6 +30,17 @@ Vita ARMv7-A / Thumb-2 executable
 
 The Android host target is `arm64-v8a`. Do not select `armeabi-v7a` merely because the Vita guest is ARMv7.
 
+## Main Android app workflow
+
+The original P4G launcher now exposes a Vita-specific workflow rather than the inherited Switch setup menus:
+
+1. Choose one `.vpk` file.
+2. Import it in a separate screen. The app copies the archive, checks its ZIP entries and free space, extracts to a staging directory, scans `sce_sys/param.sfo`, locates `eboot.bin`, and inventories ELF and `.suprx` candidates. The progress indicator reports archive-copy bytes when available, extracted bytes, and indeterminate scan stages when a precise percentage cannot be calculated.
+3. Open **Analyze & recompile** as a separate action. The APK embeds the pinned `armrecomp` CLI behind JNI and runs `info`, optional non-encrypted SELF extraction, `cover`, `funcs`, `discover`, and `emit` against the detected executable.
+4. Open **Diagnostic logs** to inspect or export the import and recompilation logs.
+
+Generated C and import stubs are saved under the app-specific `vita/analysis/latest/` directory. A successful `emit` means only that the static recompiler generated C source; it does not mean that source has been compiled into the app, that Vita modules have been linked or started, or that the game is playable. Encrypted SELF/PFS content is reported and stopped rather than decrypted or bypassed.
+
 ## Recompiler foundation
 
 The first integration uses [sp00nznet/vitarecomp](https://github.com/sp00nznet/vitarecomp) as an external, pinned build dependency.

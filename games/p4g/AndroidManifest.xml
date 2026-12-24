@@ -51,7 +51,7 @@
             android:screenOrientation="sensorPortrait"
             />
         <activity android:name=".VitaRecompActivity" android:exported="false"
-            android:theme="@android:style/Theme.Material.NoActionBar" android:screenOrientation="sensorPortrait" />
+            android:theme="@android:style/Theme.Material.NoActionBar" android:screenOrientation="unspecified" />
         <activity android:name=".VitaLogsActivity" android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" android:screenOrientation="sensorPortrait" />
         <!-- Legacy controls editor is retained but not exposed in the Vita launcher. -->

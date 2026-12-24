@@ -109,7 +109,13 @@ public class VitaRecompActivity extends Activity {
         byte[] b=new byte[(int)Math.min(f.length(),2*1024*1024)];
         try(InputStream in=new FileInputStream(f)){int n=in.read(b);return n<=0?"":new String(b,0,n,StandardCharsets.UTF_8);}
     }
-    private String tail(File f){try{String s=read(f);return s.length()>9000?s.substring(s.length()-9000):s;}catch(Exception e){return "Log tidak dapat dibaca: "+e;}}
+    private String tail(File f){
+        try(RandomAccessFile in=new RandomAccessFile(f,"r")){
+            long start=Math.max(0,in.length()-9000);in.seek(start);
+            byte[] b=new byte[(int)(in.length()-start)];in.readFully(b);
+            return new String(b,StandardCharsets.UTF_8);
+        }catch(Exception e){return "Log tidak dapat dibaca: "+e;}
+    }
     private void append(File f,String s)throws IOException{try(Writer w=new OutputStreamWriter(new FileOutputStream(f,true),StandardCharsets.UTF_8)){w.write(s);}}
     private void writeResult(File dir,String s)throws IOException{try(Writer w=new OutputStreamWriter(new FileOutputStream(new File(dir,"last-result.txt")),StandardCharsets.UTF_8)){w.write(s);}}
     private void deleteTree(File f)throws IOException{if(!f.exists())return;File[] a=f.listFiles();if(a!=null)for(File x:a)deleteTree(x);if(!f.delete())throw new IOException("Gagal menghapus output lama: "+f.getName());}
