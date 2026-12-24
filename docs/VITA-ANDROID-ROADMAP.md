@@ -82,7 +82,7 @@ These tests use original synthetic data only. They do not prove P4G retail execu
 ### 3. Vita Android host
 - [x] Create an isolated Android NDK NativeActivity host target for `arm64-v8a`.
 - [x] Register basic lifecycle, window, and input-queue callbacks.
-- [ ] Package a minimal APK and verify callbacks on a physical device.
+- [x] Package and verify a signed minimal NativeActivity APK in CI.\n- [ ] Install it and verify callbacks on a physical device.
 - [ ] Connect the recompiler's generated code and runtime.
 - [ ] Implement Vita module loading and controlled HLE services.
 

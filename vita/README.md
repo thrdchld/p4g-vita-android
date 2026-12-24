@@ -11,7 +11,7 @@ This directory is intentionally isolated from the inherited Nintendo Switch runt
 
 ## What does not exist yet
 
-- No APK or launcher activity is packaged by this target.
+- A minimal NativeActivity APK is packaged by `android/build_apk.sh`; it contains only the host library and no game data.
 - No Vita ELF/module loader is connected.
 - No ARMv7 recompiler output is linked into this library.
 - No Vita kernel/HLE services, GXM renderer, audio backend, or game input mapping exists.
@@ -29,4 +29,4 @@ cmake -S vita -B build/vita-android \
 cmake --build build/vita-android --target vita_android_host
 ```
 
-The build output is `libvita_android_host.so`. Game files, generated code, keys, and private assets are not needed for this target and must not be added to public CI.
+The native build output is `libvita_android_host.so`. Package it with `bash vita/android/build_apk.sh <path-to-so> <output.apk>`. The APK is signed with a temporary CI/debug key and is not a release-signed app. Game files, generated code, keys, and private assets are not needed for this target and must not be added to public CI.
