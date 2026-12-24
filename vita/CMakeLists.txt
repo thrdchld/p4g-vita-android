@@ -21,6 +21,8 @@ get_target_property(_vita_runtime_sources vitarecomp SOURCES)
 list(FILTER _vita_runtime_sources EXCLUDE REGEX "(^|/)trap\\.c$")
 set_target_properties(vitarecomp PROPERTIES SOURCES "${_vita_runtime_sources}")
 
+find_library(VITA_VULKAN_LIBRARY vulkan REQUIRED)
+
 add_library(vita_android_host SHARED
     android/host/native_activity.cpp
     android/host/android_traps.cpp
@@ -79,7 +81,7 @@ if(TARGET vita_generated_imports)
     # Import stubs call into the runtime, so put their archive before the
     # runtime archive for one-pass static linkers.
     target_link_libraries(vita_android_host PRIVATE
-        vita_generated_imports vitarecomp android log)
+        vita_generated_imports vitarecomp android log ${VITA_VULKAN_LIBRARY})
 else()
-    target_link_libraries(vita_android_host PRIVATE vitarecomp android log)
+    target_link_libraries(vita_android_host PRIVATE vitarecomp android log ${VITA_VULKAN_LIBRARY})
 endif()

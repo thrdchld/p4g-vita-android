@@ -1,6 +1,7 @@
 #include <android/log.h>
 #include <android/native_activity.h>
 #include <android/api-level.h>
+#include <vulkan/vulkan.h>
 
 extern "C" {
 #include "vitarecomp/cpu.h"
@@ -16,6 +17,7 @@ void vita_register_functions(void);
 
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <sys/sysinfo.h>
 #include <unistd.h>
 
@@ -45,6 +47,101 @@ void log_device_profile() {
         __android_log_print(ANDROID_LOG_WARN, kTag,
             "DEVICE_MEMORY: sysinfo query failed.");
     }
+}
+
+void log_vulkan_profile() {
+    VkApplicationInfo app = {};
+    app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app.pApplicationName = "VitaAndroidHost";
+    app.applicationVersion = 1;
+    app.pEngineName = "VitaRecomp";
+    app.engineVersion = 1;
+    app.apiVersion = VK_API_VERSION_1_0;
+
+    VkInstanceCreateInfo create = {};
+    create.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    create.pApplicationInfo = &app;
+
+    VkInstance instance = VK_NULL_HANDLE;
+    const VkResult created = vkCreateInstance(&create, nullptr, &instance);
+    if (created != VK_SUCCESS || instance == VK_NULL_HANDLE) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "VULKAN_PROFILE: unavailable; vkCreateInstance result=%d.", created);
+        return;
+    }
+
+    uint32_t device_count = 0;
+    VkResult result = vkEnumeratePhysicalDevices(instance, &device_count, nullptr);
+    if (result != VK_SUCCESS || device_count == 0) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "VULKAN_PROFILE: no physical device; result=%d count=%u.",
+            result, device_count);
+        vkDestroyInstance(instance, nullptr);
+        return;
+    }
+
+    VkPhysicalDevice devices[8] = {};
+    if (device_count > 8) device_count = 8;
+    result = vkEnumeratePhysicalDevices(instance, &device_count, devices);
+    if (result != VK_SUCCESS) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "VULKAN_PROFILE: physical-device enumeration failed; result=%d.", result);
+        vkDestroyInstance(instance, nullptr);
+        return;
+    }
+
+    for (uint32_t i = 0; i < device_count; ++i) {
+        VkPhysicalDeviceProperties properties = {};
+        vkGetPhysicalDeviceProperties(devices[i], &properties);
+
+        uint32_t queue_count = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &queue_count, nullptr);
+        VkQueueFamilyProperties queues[16] = {};
+        if (queue_count > 16) queue_count = 16;
+        if (queue_count > 0) {
+            vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &queue_count, queues);
+        }
+
+        bool graphics = false;
+        bool compute = false;
+        for (uint32_t q = 0; q < queue_count; ++q) {
+            graphics = graphics || (queues[q].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0;
+            compute = compute || (queues[q].queueFlags & VK_QUEUE_COMPUTE_BIT) != 0;
+        }
+
+        uint32_t extension_count = 0;
+        const VkResult ext_result =
+            vkEnumerateDeviceExtensionProperties(devices[i], nullptr,
+                                                  &extension_count, nullptr);
+        bool swapchain = false;
+        if (ext_result == VK_SUCCESS && extension_count > 0) {
+            VkExtensionProperties extensions[128] = {};
+            if (extension_count > 128) extension_count = 128;
+            if (vkEnumerateDeviceExtensionProperties(devices[i], nullptr,
+                    &extension_count, extensions) == VK_SUCCESS) {
+                for (uint32_t e = 0; e < extension_count; ++e) {
+                    if (std::strcmp(extensions[e].extensionName,
+                                    VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0) {
+                        swapchain = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "VULKAN_PROFILE: device=%s vendor=0x%04X device_id=0x%04X "
+            "api=%u.%u.%u driver=%u graphics_queue=%d compute_queue=%d "
+            "swapchain=%d extensions=%u.",
+            properties.deviceName, properties.vendorID, properties.deviceID,
+            VK_VERSION_MAJOR(properties.apiVersion),
+            VK_VERSION_MINOR(properties.apiVersion),
+            VK_VERSION_PATCH(properties.apiVersion), properties.driverVersion,
+            graphics ? 1 : 0, compute ? 1 : 0, swapchain ? 1 : 0,
+            extension_count);
+    }
+
+    vkDestroyInstance(instance, nullptr);
 }
 
 void run_synthetic_recomp_smoke() {
@@ -241,6 +338,7 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Vita Android host shell loaded (arm64-v8a).");
     log_device_profile();
+    log_vulkan_profile();
     run_synthetic_recomp_smoke();
 #ifdef VITA_SYNTHETIC_SMOKE
     __android_log_print(ANDROID_LOG_INFO, kTag,
