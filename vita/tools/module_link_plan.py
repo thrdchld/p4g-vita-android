@@ -74,18 +74,35 @@ class Module:
                 self.export_end > self.seg_len or self.import_end > self.seg_len):
             raise ValueError(f"{path}: import/export ranges outside executable segment")
 
-    def va(self, address: int, size: int) -> int:
-        off = address - self.base
-        if off < 0 or off + size > self.seg_len:
-            raise ValueError(f"{self.path}: table pointer 0x{address:08X} outside executable segment")
-        return self.file_off + off
+    def segment_for_va(self, address: int, size: int, executable: bool = False):
+        if address < 0 or size < 0 or address + size > 0x100000000:
+            return None
+        for seg in self.segments:
+            file_off, va, filesz, _, flags = seg
+            if executable and not (flags & PF_X):
+                continue
+            delta = address - va
+            if delta >= 0 and delta + size <= filesz:
+                return seg
+        return None
+
+    def va(self, address: int, size: int, executable: bool = False) -> int:
+        seg = self.segment_for_va(address, size, executable)
+        if seg is None:
+            kind = "executable " if executable else ""
+            raise ValueError(f"{self.path}: {kind}pointer 0x{address:08X} outside file-backed PT_LOAD segments")
+        return seg[0] + (address - seg[1])
 
     def name_at(self, address: int) -> str:
         if not address:
             return ""
-        off = self.va(address, 1)
-        end = min(len(self.data), off + min(256, self.seg_len - (address - self.base)))
-        raw = self.data[off:end].split(b"\0", 1)[0]
+        seg = self.segment_for_va(address, 1)
+        if seg is None:
+            raise ValueError(f"{self.path}: library name pointer 0x{address:08X} is invalid")
+        off = seg[0] + (address - seg[1])
+        remaining = seg[2] - (address - seg[1])
+        end = min(len(self.data), off + min(256, remaining))
+        raw = self.data[off:end].split(bytes((0,)), 1)[0]
         return raw.decode("ascii", "replace")
 
     def entries(self, start: int, end: int, is_import: bool):
