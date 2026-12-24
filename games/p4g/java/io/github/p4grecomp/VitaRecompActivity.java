@@ -50,55 +50,37 @@ public class VitaRecompActivity extends Activity {
     private void perform(File input) {
         File output=null,log=null; String stage="Persiapan";
         try {
-            File analysis=VitaGameInstaller.analysisDir(this); output=new File(analysis,"latest");
+            File analysis=VitaGameInstaller.analysisDir(this);
+            output=new File(analysis,"latest");
             if(output.exists())deleteTree(output);
             if(!output.mkdirs())throw new IOException("Tidak bisa membuat folder output recompilasi.");
             log=new File(analysis,"latest.log");
             try(Writer w=new OutputStreamWriter(new FileOutputStream(log,false),StandardCharsets.UTF_8)){
-                w.write("Vita ARMv7 static recompilation\nInput: "+input.getAbsolutePath()+"\n");
+                w.write("Vita ARMv7 batch static recompilation\nInput: "+input.getAbsolutePath()+"\n");
                 w.write("Device: "+android.os.Build.MANUFACTURER+" "+android.os.Build.MODEL+" / "+android.os.Build.VERSION.RELEASE+"\n");
+                w.write("Mode: main executable first, then all inventoried .suprx/.elf modules\n");
             }
-            update(3,"Memeriksa file",input.getName());
-            stage="Identifikasi format";
-            update(-2,stage,"armrecomp sedang membaca header dan struktur executable.");
-            int rc=command(log,"info",input.getAbsolutePath());
-            if(rc!=0)throw new RecompFailure(rc,tail(log));
-            update(12,stage,"Format executable berhasil diidentifikasi.");
-            String info=read(log); File elf=input;
-            if(info.contains("PFS-encrypted"))throw new RecompFailure(1,"File terdeteksi sebagai PFS-encrypted. Recompiler tidak membuka atau melewati enkripsi ini.");
-            if(info.contains("SELF (SCE")) {
-                if(info.contains("ENCRYPTED"))throw new RecompFailure(1,"Executable berupa SELF dengan segmen terenkripsi. Aplikasi tidak melakukan dekripsi. Recompiler membutuhkan executable ELF yang dapat diakses secara sah.");
-                stage="Ekstraksi SELF tanpa enkripsi"; elf=new File(output,"eboot.elf");
-                update(-2,stage,"Mengekstrak segmen SELF yang tidak terenkripsi.");
-                rc=command(log,"extract",input.getAbsolutePath(),elf.getAbsolutePath());
-                if(rc!=0)throw new RecompFailure(rc,tail(log));
-                update(24,stage,"ELF hasil ekstraksi siap dianalisis.");
-            } else if(!info.contains("plain ELF32")&&!info.contains("velf")) {
-                throw new RecompFailure(1,"Format executable tidak dikenali armrecomp. Lihat bagian info pada log.");
-            }
-            stage="Decode coverage"; update(-2,stage,"Mengukur decoder ARM dan Thumb-2 pada segmen executable.");
-            rc=command(log,"cover",elf.getAbsolutePath()); if(rc!=0)throw new RecompFailure(rc,tail(log));
-            update(40,stage,"Laporan coverage selesai ditulis.");
-            stage="Analisis modul dan import"; update(-2,stage,"Membaca metadata modul dan firmware import.");
-            rc=command(log,"funcs",elf.getAbsolutePath()); if(rc!=0)throw new RecompFailure(rc,tail(log));
-            update(56,stage,"Metadata modul dan daftar import selesai.");
-            stage="Function discovery"; update(-2,stage,"Menemukan fungsi dari entry point, export, call target, dan pointer.");
-            rc=command(log,"discover",elf.getAbsolutePath()); if(rc!=0)throw new RecompFailure(rc,tail(log));
-            update(72,stage,"Function discovery selesai.");
-            stage="Emit source C"; update(-2,stage,"Menerjemahkan instruksi yang didukung; instruksi lain dicatat sebagai runtime trap.");
-            File generated=new File(output,"recomp_funcs.c");
-            rc=command(log,"emit",elf.getAbsolutePath(),generated.getAbsolutePath(),"0");
-            if(rc!=0)throw new RecompFailure(rc,tail(log));
-            if(!generated.isFile()||generated.length()==0)throw new RecompFailure(1,"armrecomp selesai tetapi source C kosong atau tidak terbentuk.");
-            long bytes=generated.length();
-            writeResult(analysis,"STATUS=SOURCE_GENERATED\nINPUT="+input.getName()+"\nELF="+elf.getName()+"\nGENERATED_C_BYTES="+bytes+"\n");
-            VitaGameInstaller.log(this,"INFO","RECOMP_SOURCE_GENERATED input="+input.getName()+" bytes="+bytes);
-            update(100,"Recompilasi statis selesai","Source C: "+bytes+" bytes\nImport stubs: "+new File(output,"recomp_funcs_imports").getAbsolutePath()+"\nOutput: "+output.getAbsolutePath()+"\nBelum dikompilasi atau dijalankan.");
+            update(2,"Menyiapkan analisis modul","Executable utama dianalisis lebih dahulu, kemudian seluruh modul ELF dan .suprx yang terdeteksi.");
+            stage="Analisis batch seluruh modul";
+            VitaGameInstaller.Result inventory=VitaGameInstaller.readInstalled(this);
+            VitaBatchAnalyzer.Result result=VitaBatchAnalyzer.run(
+                VitaGameInstaller.gameDir(this),output,log,inventory,input,
+                (moduleLog,args)->command(moduleLog,args),
+                (pct,name,detail)->update(pct,name,detail)
+            );
+            String summary=result.summary()+"\n\nManifest: "+new File(output,"modules.tsv").getAbsolutePath()+
+                "\nOutput: "+output.getAbsolutePath()+
+                "\nCatatan: source C belum dikompilasi menjadi library Android dan belum dijalankan.";
+            writeResult(analysis,"STATUS=BATCH_SOURCE_GENERATED\n"+summary+"\n");
+            VitaGameInstaller.log(this,"INFO","RECOMP_BATCH_OK modules="+result.total+
+                " analyzed="+result.analyzed+" skipped="+result.skipped+" failed="+result.failed+
+                " generatedBytes="+result.generatedBytes);
+            update(100,"Analisis seluruh modul selesai",summary);
         } catch(Exception e) {
             String failure=stage+": "+e.getMessage();
             try {if(log!=null)append(log,"\n[ANDROID] FAILED_STAGE="+stage+"\n[ANDROID] "+e+"\n");}catch(Exception ignored){}
             VitaGameInstaller.log(this,"ERROR","RECOMP_FAILED stage="+stage+" reason="+e);
-            update(-1,"Recompilasi gagal pada: "+stage,failure+"\n\nLog: "+(log==null?"tidak tersedia":log.getAbsolutePath()));
+            update(-1,"Recompilasi gagal",failure+"\n\nLog: "+(log==null?"tidak tersedia":log.getAbsolutePath()));
         } finally {runOnUiThread(()->{running=false;startButton.setEnabled(libraryReady);});}
     }
 
