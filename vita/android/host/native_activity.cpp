@@ -12,15 +12,15 @@ extern "C" {
 #include "vitarecomp/mem.h"
 #include "vitarecomp/hle.h"
 void vita_register_functions(void);
+void vita_hle_malloc(void);
+#ifdef VITA_RECOMP_MODULE
+#include "vita_module_config.h"
+#endif
 #ifndef VITA_INIT_ARRAY_ADDR
 #define VITA_INIT_ARRAY_ADDR 0u
 #endif
 #ifndef VITA_INIT_ARRAY_COUNT
 #define VITA_INIT_ARRAY_COUNT 0u
-#endif
-void vita_hle_malloc(void);
-#ifdef VITA_RECOMP_MODULE
-#include "vita_module_config.h"
 #endif
 }
 
