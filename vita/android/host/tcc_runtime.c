@@ -151,36 +151,71 @@ static int hle_stub_definition(const char *line, char *symbol, size_t capacity) 
 
 static void *resolve_host_symbol(void *opaque, const char *name);
 
-/* Drop generated trap defaults only when the Android host already implements
- * that exact HLE symbol. Unimplemented imports keep their explicit trap body. */
-static int filter_dispatch(const char *source, const char *filtered) {
-    FILE *in = fopen(source, "r");
-    if (!in) return -1;
+/* armrecomp emits one fallback C file per firmware import. The dispatch
+ * table references every vita_hle_* symbol, so those fallback objects must be
+ * linked too. Keep a fallback only when the Android host has no implementation;
+ * otherwise the host HLE symbol must win without a duplicate definition. */
+static int filter_imports(const char *directory, const char *filtered,
+                          int *fallback_count, int *host_count) {
+    DIR *dir = opendir(directory);
+    if (!dir) return -1;
     FILE *out = fopen(filtered, "w");
-    if (!out) { fclose(in); return -2; }
-    char *line = NULL;
-    size_t capacity = 0;
-    ssize_t length;
-    int skipping = 0, depth = 0, result = 0;
-    while ((length = getline(&line, &capacity, in)) >= 0) {
-        (void)length;
-        if (skipping) {
-            depth += brace_delta(line);
-            if (depth <= 0) skipping = 0;
-            continue;
-        }
-        char symbol[160];
-        if (hle_stub_definition(line, symbol, sizeof(symbol)) &&
-            resolve_host_symbol(NULL, symbol) != NULL) {
-            depth = brace_delta(line);
-            skipping = depth > 0;
-            continue;
-        }
-        if (fputs(line, out) == EOF) { result = -3; break; }
+    if (!out) { closedir(dir); return -2; }
+    if (fputs("#include \"vitarecomp/recomp_rt.h\"\\n", out) == EOF) {
+        fclose(out); closedir(dir); return -3;
     }
-    free(line);
-    if (fclose(in) != 0 && result == 0) result = -4;
-    if (fclose(out) != 0 && result == 0) result = -5;
+    int fallbacks = 0, implemented = 0, result = 0;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (!ends_with_c(entry->d_name)) continue;
+        char path[PATH_MAX];
+        int n = snprintf(path, sizeof(path), "%s/%s", directory, entry->d_name);
+        if (n <= 0 || (size_t)n >= sizeof(path)) { result = -4; break; }
+        FILE *in = fopen(path, "r");
+        if (!in) { result = -5; break; }
+        char *line = NULL;
+        size_t capacity = 0;
+        ssize_t length;
+        char symbol[160] = {0};
+        int found = 0;
+        while ((length = getline(&line, &capacity, in)) >= 0) {
+            (void)length;
+            if (hle_stub_definition(line, symbol, sizeof(symbol))) {
+                found = 1;
+                break;
+            }
+        }
+        free(line);
+        fclose(in);
+        if (!found) {
+            __android_log_print(ANDROID_LOG_ERROR, TCC_TAG,
+                "Malformed generated import stub: %s", entry->d_name);
+            result = -6;
+            break;
+        }
+        if (resolve_host_symbol(NULL, symbol)) {
+            implemented++;
+            continue;
+        }
+        in = fopen(path, "r");
+        if (!in) { result = -7; break; }
+        char buffer[8192];
+        size_t bytes;
+        while ((bytes = fread(buffer, 1, sizeof(buffer), in)) > 0) {
+            if (fwrite(buffer, 1, bytes, out) != bytes) { result = -8; break; }
+        }
+        if (ferror(in) && result == 0) result = -9;
+        fclose(in);
+        if (result != 0) break;
+        fallbacks++;
+    }
+    closedir(dir);
+    if (fclose(out) != 0 && result == 0) result = -10;
+    if (fallback_count) *fallback_count = fallbacks;
+    if (host_count) *host_count = implemented;
+    __android_log_print(result == 0 ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR,
+        TCC_TAG, "TCC_IMPORT_STUBS fallback=%d host_implemented=%d result=%d",
+        fallbacks, implemented, result);
     return result;
 }
 
@@ -306,13 +341,16 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         return -12;
     }
 
-    char parts_dir[PATH_MAX], dispatch_path[PATH_MAX], temp_template[PATH_MAX];
+    char parts_dir[PATH_MAX], dispatch_path[PATH_MAX];
+    char imports_dir[PATH_MAX], temp_template[PATH_MAX];
     int n1 = snprintf(parts_dir, sizeof(parts_dir), "%s/recomp_funcs_parts", module_dir);
     int n2 = snprintf(dispatch_path, sizeof(dispatch_path), "%s/recomp_funcs_dispatch.c", module_dir);
-    int n3 = snprintf(temp_template, sizeof(temp_template), "%s/.tcc-objects-XXXXXX", module_dir);
+    int n3 = snprintf(imports_dir, sizeof(imports_dir), "%s/recomp_funcs_imports", module_dir);
+    int n4 = snprintf(temp_template, sizeof(temp_template), "%s/.tcc-objects-XXXXXX", module_dir);
     if (n1 <= 0 || (size_t)n1 >= sizeof(parts_dir) ||
         n2 <= 0 || (size_t)n2 >= sizeof(dispatch_path) ||
-        n3 <= 0 || (size_t)n3 >= sizeof(temp_template)) {
+        n3 <= 0 || (size_t)n3 >= sizeof(imports_dir) ||
+        n4 <= 0 || (size_t)n4 >= sizeof(temp_template)) {
         snprintf(error, error_capacity, "Module source path is too long.");
         return -13;
     }
@@ -323,7 +361,7 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
     }
 
     char *sources[MAX_TCC_SOURCES] = {0};
-    char *objects[MAX_TCC_SOURCES + 1] = {0};
+    char *objects[MAX_TCC_SOURCES + 2] = {0};
     int source_count = collect_sources(parts_dir, sources, MAX_TCC_SOURCES);
     if (source_count <= 0 || access(dispatch_path, R_OK) != 0) {
         snprintf(error, error_capacity, "Split C source or dispatch file is missing.");
@@ -332,25 +370,29 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         return -15;
     }
 
-    char filtered[PATH_MAX];
-    n1 = snprintf(filtered, sizeof(filtered), "%s/dispatch.filtered.c", directory);
-    if (n1 <= 0 || (size_t)n1 >= sizeof(filtered)) {
-        snprintf(error, error_capacity, "Dispatch filter path is too long.");
+    char filtered_imports[PATH_MAX];
+    n1 = snprintf(filtered_imports, sizeof(filtered_imports),
+                  "%s/imports.filtered.c", directory);
+    if (n1 <= 0 || (size_t)n1 >= sizeof(filtered_imports)) {
+        snprintf(error, error_capacity, "Import filter path is too long.");
         for (int i=0;i<source_count;i++) free(sources[i]);
         rmdir(directory);
         return -16;
     }
-    if (filter_dispatch(dispatch_path, filtered) != 0) {
-        snprintf(error, error_capacity, "Could not prepare dispatch/import defaults.");
+    int fallback_imports = 0, host_imports = 0;
+    if (filter_imports(imports_dir, filtered_imports,
+                       &fallback_imports, &host_imports) != 0) {
+        snprintf(error, error_capacity, "Could not prepare generated Vita import stubs.");
         for (int i=0;i<source_count;i++) free(sources[i]);
-        unlink(filtered); rmdir(directory);
+        unlink(filtered_imports); rmdir(directory);
         return -16;
     }
 
     int object_count = 0;
     int result = 0;
-    for (int i = 0; i < source_count + 1; ++i) {
-        const char *source = i < source_count ? sources[i] : filtered;
+    for (int i = 0; i < source_count + 2; ++i) {
+        const char *source = i < source_count ? sources[i]
+            : (i == source_count ? dispatch_path : filtered_imports);
         char object_path[PATH_MAX];
         n1 = snprintf(object_path, sizeof(object_path), "%s/unit_%03d.o", directory, i);
         if (n1 <= 0 || (size_t)n1 >= sizeof(object_path)) { result = -17; break; }
@@ -359,7 +401,7 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         object_count++;
         __android_log_print(ANDROID_LOG_INFO, TCC_TAG,
             "TCC_OBJECT_COMPILE_START index=%d/%d file=%s",
-            i + 1, source_count + 1, i < source_count ? "recomp_funcs_part" : "dispatch");
+            i + 1, source_count + 1, i < source_count ? "recomp_funcs_part"\n                : (i == source_count ? "dispatch" : "import_stubs"));
         result = compile_object(source, object_path, tcc_root, vita_include);
         if (result != 0) break;
     }
@@ -399,7 +441,7 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         snprintf(error, error_capacity, "TCC module build failed at stage %d: %s",
                  result, g_tcc_error[0] ? g_tcc_error : "see logcat");
     }
-    cleanup_objects(objects, object_count, filtered, directory);
+    cleanup_objects(objects, object_count, filtered_imports, directory);
     return result;
 }
 
