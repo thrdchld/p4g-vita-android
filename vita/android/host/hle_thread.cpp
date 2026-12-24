@@ -496,8 +496,12 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
 
 /** CI-only real-thread smoke using a synthetic translated entry point. */
 extern "C" int vita_hle_thread_smoke(uint32_t entry) {
-    if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
-    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main(0x8101F000u,0x1000u);
+    // The real user-thread wrapper defaults to a 64 KiB stack. Keep the
+    // synthetic test heap large enough for that allocation and place the
+    // main-thread stack above it instead of weakening the runtime default.
+    if(vita_mem_init(0x81000000u,0x120000u)!=0)return -1;
+    vita_heap_init(0x81001000u,0x80000u);sp=0x8110FFF0u;
+    vita_hle_thread_enter_main(0x81100000u,0x10000u);
     const uint32_t userOpt=0x81000040u,threadOpt=0x81000060u,status=0x81000080u;
     // Match the VitaSDK FW 3.60 layouts: wrapper { opt_param, reserved... }
     // and SceKernelThreadOptParam { size, attr, kStackMemType, ... }.
@@ -509,12 +513,21 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     vita_write32(threadOpt+16u,0);vita_write32(threadOpt+20u,0);
     vita_write32(threadOpt+24u,0);vita_write32(status,0);
     r0=0x81000020u;r1=entry;r2=0x10000100u;r3=userOpt;vita_hle_sceKernelCreateThreadForUser();
-    uint32_t id=r0;if(id<0x100u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
+    uint32_t id=r0;if(id<0x100u){
+        __android_log_print(ANDROID_LOG_ERROR,HLE_TAG,"THREAD_SMOKE_FAIL stage=create result=0x%08X",id);
+        vita_hle_thread_leave_main();vita_mem_free();return -1;
+    }
     r0=id;r1=0;r2=0;vita_hle_sceKernelStartThread();
-    if(r0!=0){vita_hle_thread_leave_main();vita_mem_free();return -1;}
+    if(r0!=0){
+        __android_log_print(ANDROID_LOG_ERROR,HLE_TAG,"THREAD_SMOKE_FAIL stage=start result=0x%08X id=%u",r0,id);
+        vita_hle_thread_leave_main();vita_mem_free();return -1;
+    }
     r0=id;r1=status;r2=0;vita_hle_sceKernelWaitThreadEnd();
     uint32_t waitResult=r0,threadStatus=vita_read32(status);
     r0=id;vita_hle_sceKernelDeleteThread();uint32_t deleteResult=r0;
+    __android_log_print(ANDROID_LOG_INFO,HLE_TAG,
+        "THREAD_SMOKE_RESULT id=%u wait=0x%08X status=%u delete=0x%08X",
+        id,waitResult,threadStatus,deleteResult);
     vita_hle_thread_leave_main();vita_mem_free();
     return waitResult==0&&deleteResult==0&&threadStatus==42u?0:-1;
 }
