@@ -123,6 +123,24 @@ jobs:
             "$RUNNER_TEMP/tcc-host-build/libtcc.a" -ldl -lpthread -lm \
             -o "$RUNNER_TEMP/tcc-object-link-smoke"
           "$RUNNER_TEMP/tcc-object-link-smoke"
+
+          # Exercise the exact in-app module compiler on the host with a
+          # synthetic ARM32 dispatch table and generated import fallback files.
+          # This catches missing import objects and HLE override/link-order bugs
+          # before an APK can be published.
+          tcc_root="$RUNNER_TEMP/tcc-host-root"
+          mkdir -p "$tcc_root" "$tcc_root/android-include" "$tcc_root/android-target-include"
+          ln -s "$RUNNER_TEMP/tinycc/include" "$tcc_root/include"
+          cc -std=c11 -Wall -Wextra -Werror -rdynamic \
+            -I tests/native/stubs -I "$RUNNER_TEMP/tinycc" \
+            -I "$RUNNER_TEMP/tcc-host-build" \
+            -I "$RUNNER_TEMP/vitarecomp/include" \
+            vita/android/host/tcc_runtime.c tests/native/tcc_module_runtime_smoke.c \
+            "$RUNNER_TEMP/tcc-host-build/libtcc.a" -ldl -lpthread -lm \
+            -o "$RUNNER_TEMP/tcc-module-runtime-smoke"
+          "$RUNNER_TEMP/tcc-module-runtime-smoke" \
+            "$tcc_root" "$RUNNER_TEMP/vitarecomp/include"
+
           ndk="$ANDROID_HOME/ndk/28.2.13676358"
           host="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           cat > "$RUNNER_TEMP/tcc-android.ini" <<EOF
