@@ -9,7 +9,7 @@ int main(void) {
     assert(tcc_set_output_type(state, TCC_OUTPUT_MEMORY) == 0);
     assert(tcc_compile_string(state,
         "int p4g_jit_probe(int value) { return value * 2 + 1; }") == 0);
-    assert(tcc_relocate(state, TCC_RELOCATE_AUTO) == 0);
+    assert(tcc_relocate(state) == 0);
     int (*probe)(int) = (int (*)(int))tcc_get_symbol(state, "p4g_jit_probe");
     assert(probe != NULL);
     int result = probe(20);
