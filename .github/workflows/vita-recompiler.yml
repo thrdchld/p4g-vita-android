@@ -1,0 +1,66 @@
+name: Vita ARMv7 recompiler foundation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vita-recompiler.yml'
+      - 'docs/VITA-ANDROID-ROADMAP.md'
+      - 'README.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vita-recompiler-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build ARMv7/Thumb-2 recompiler and run synthetic tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VITARECOMP_REF: 6ed4a5c59045706292c8ec03dfe5207ecc4033a4
+
+    steps:
+      - name: Checkout this project
+        uses: actions/checkout@v4
+
+      - name: Fetch pinned Vita recompiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/vitarecomp"
+          git -C "$RUNNER_TEMP/vitarecomp" remote add origin https://github.com/sp00nznet/vitarecomp.git
+          git -C "$RUNNER_TEMP/vitarecomp" fetch --depth 1 origin "$VITARECOMP_REF"
+          git -C "$RUNNER_TEMP/vitarecomp" checkout --detach FETCH_HEAD
+
+          actual="$(git -C "$RUNNER_TEMP/vitarecomp" rev-parse HEAD)"
+          test "$actual" = "$VITARECOMP_REF"
+          echo "Using vitarecomp $actual"
+
+      - name: Configure
+        run: |
+          cmake -S "$RUNNER_TEMP/vitarecomp" \
+            -B "$RUNNER_TEMP/vitarecomp-build" \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build runtime and ARM recompiler
+        run: |
+          cmake --build "$RUNNER_TEMP/vitarecomp-build" --parallel 2
+
+      - name: Run synthetic parser, decoder and runtime tests
+        run: |
+          ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
+            --output-on-failure --no-tests=error
+
+      - name: Verify recompiler executable was produced
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$(find "$RUNNER_TEMP/vitarecomp-build" -type f -name armrecomp -perm -u+x -print -quit)"
+          test -n "$tool"
+          test -s "$tool"
+          echo "Built ARMv7/Thumb-2 tool: $tool"
