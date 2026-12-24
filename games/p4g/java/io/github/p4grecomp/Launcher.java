@@ -285,62 +285,7 @@ public class Launcher extends Activity {
         P4gTheme.apply(this);
         if (launcherLandscape()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        options.add(new Option("RESOLUTION", "Resolução de saída", "Output resolution",
-                new String[] {"360p", "480p", "720p", "1080p"},
-                new String[] {"360p", "480p", "720p", "1080p"},
-                new String[] {"360p", "480p", "720p", "1080p"}, 2));
-        options.add(new Option("NX_STRETCH", "Formato da tela", "Screen format",
-                new String[] {"0", "16:10", "1"},
-                new String[] {"16:9", "16:10", "Esticar"},
-                new String[] {"16:9", "16:10", "Stretch"}, 0));
-        options.add(new Option("NX_FPS_CAP", "Limite de FPS", "FPS limit", new String[] {"30", "45", "60"},
-                new String[] {"30 FPS", "45 FPS", "60 FPS"},
-                new String[] {"30 FPS", "45 FPS", "60 FPS"}, 0));
-        options.add(new Option("NX_P4G_LIGHT_PREWARM", "Pré-compilação de pipelines (experimental)",
-                "Pipeline prewarming (experimental)", new String[] {"0", "1"},
-                new String[] {"Desativado", "Leve"}, new String[] {"Off", "Light"}, 0));
-        options.add(new Option("NX_MAX_ANISO", "Filtragem anisotrópica", "Anisotropic filtering",
-                new String[] {"1", "2", "4", "8", "16"},
-                new String[] {"Desativada (mais desempenho)", "2x (rápido)", "4x (padrão)",
-                        "8x (mais qualidade)", "16x (qualidade máxima)"},
-                new String[] {"Off (best performance)", "2x (faster)", "4x (default)",
-                        "8x (higher quality)", "16x (best quality)"}, 2));
-        options.add(new Option("NX_OVERLAY_SIZE", "Tamanho do overlay", "Overlay size",
-                new String[] {"50", "80", "100", "125", "150"},
-                new String[] {"50%", "80%", "100% (padrão)", "125%", "150%"},
-                new String[] {"50%", "80%", "100% (default)", "125%", "150%"}, 2));
-        options.add(new Option("NX_SHOW_FPS", "FPS", "FPS", new String[] {"0", "1"},
-                new String[] {"Desativado", "Ativado"}, new String[] {"Off", "On"}, 0));
-        for (String metric : new String[] {"CPU", "GPU", "RAM"}) {
-            options.add(new Option("NX_OVERLAY_" + metric, metric, metric, new String[] {"0", "1"},
-                    new String[] {"Desativado", "Ativado"}, new String[] {"Off", "On"}, 0));
-        }
-        options.add(new Option("NX_TRACE_PERF", "Estatísticas detalhadas de desempenho", "Detailed performance logging",
-                new String[] {"0", "1"}, new String[] {"Desativado", "Ativado"},
-                new String[] {"Off", "On"}, 0));
-        options.add(new Option("NX_TOUCH_SHOW", "Controles na tela", "On-screen controls", new String[] {"1", "0"},
-                new String[] {"Ativados", "Desativados"}, new String[] {"On", "Off"}, 0));
-        options.add(new Option("NX_GAMEPAD_LAYOUT", "Layout do controle físico", "Gamepad layout",
-                new String[] {"0", "1"}, new String[] {"Nintendo (A à direita)", "Xbox (A embaixo)"},
-                new String[] {"Nintendo (A right)", "Xbox (A bottom)"}, 1));
-        options.add(new Option("NX_TOUCH_LEFT_STICK_MODE", "Modo do analógico esquerdo", "Left analog mode",
-                new String[] {"fixed", "floating"}, new String[] {"Fixo", "Flutuante"},
-                new String[] {"Fixed", "Floating"}, 0));
-        options.add(new Option("NX_TOUCH_SIZE", "Tamanho dos botões", "Button size",
-                new String[] {"80", "100", "125"}, new String[] {"Pequeno", "Normal", "Grande"},
-                new String[] {"Small", "Normal", "Large"}, 1));
-        options.add(new Option("NX_TOUCH_OPACITY", "Opacidade dos botões", "Button opacity",
-                new String[] {"50", "85", "100"}, new String[] {"Baixa", "Normal", "Alta"},
-                new String[] {"Low", "Normal", "High"}, 1));
-        options.add(new Option("NX_STICK_SENSITIVITY", "Sensibilidade do analógico", "Touch stick sensitivity",
-                new String[] {"50", "75", "100", "125", "150", "200"},
-                new String[] {"50%", "75%", "100%", "125%", "150%", "200%"},
-                new String[] {"50%", "75%", "100%", "125%", "150%", "200%"}, 2));
-        options.add(new Option("NX_CAMERA_SENSITIVITY", "Sensibilidade da câmera", "Touch camera sensitivity",
-                new String[] {"50", "75", "100", "125", "150", "200", "250"},
-                new String[] {"50%", "75%", "100%", "125%", "150%", "200%", "250%"},
-                new String[] {"50%", "75%", "100%", "125%", "150%", "200%", "250%"}, 2));
-        build(false);
+        // Vita menu: no Switch/NX settings are exposed.\n        build(false);
     }
 
     @Override
@@ -469,297 +414,40 @@ public class Launcher extends Activity {
     }
 
     void build(boolean ready) {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(P4gTheme.BACKGROUND);
-        root.setPadding(dp(18), dp(10), dp(18), dp(14));
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(P4gTheme.BACKGROUND);root.setPadding(dp(20),dp(16),dp(20),dp(16));
+        TextView title=new TextView(this);title.setText("PERSONA 4 GOLDEN");P4gTheme.headline(title);title.setTextSize(29);root.addView(title);
+        TextView version=new TextView(this);version.setText("VITA ARMv7 RECOMPILATION · EXPERIMENTAL");version.setTextColor(P4gTheme.MUTED);version.setTextSize(11);version.setPadding(0,dp(4),0,dp(12));root.addView(version);
+        status=new TextView(this);status.setTextColor(P4gTheme.MUTED);status.setTextSize(13);
+        status.setText(VitaGameInstaller.installed(this)?"Paket game sudah diimpor.":"Belum ada game Vita yang dipilih.");root.addView(status);
 
-        TextView title = new TextView(this);
-        title.setText("PERSONA 4 GOLDEN");
-        P4gTheme.headline(title);
-        title.setTextSize(32);
-        root.addView(title, new LinearLayout.LayoutParams(-1, -2));
-        TextView version = new TextView(this);
-        version.setText("BETA  ·  0.5.2");
-        version.setTextColor(P4gTheme.MUTED);
-        version.setTextSize(12);
-        version.setTypeface(Typeface.DEFAULT_BOLD);
-        version.setPadding(0, dp(3), 0, 0);
-        root.addView(version);
+        P4gTheme.section(root,t("Paket game","Game package"));
+        addRow(root,"File game (.vpk)",gameUri()==null?t("Belum dipilih","Not selected"):gameName(),v->pick(PICK_GAME,"*/*",false));
+        Button importButton=new Button(this);P4gTheme.button(importButton,true);importButton.setAllCaps(false);
+        importButton.setText(t("Impor VPK","Import VPK"));importButton.setEnabled(gameUri()!=null&&gameReadable());
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,dp(50));ip.topMargin=dp(8);root.addView(importButton,ip);
+        importButton.setOnClickListener(v->{if(gameUri()==null||!gameReadable()){pick(PICK_GAME,"*/*",false);return;}prepare();});
 
-        status = new TextView(this);
-        status.setTextColor(P4gTheme.MUTED);
-        status.setTextSize(13);
-        status.setPadding(0, dp(4), 0, dp(8));
-        root.addView(status);
-
-        if (!ready) {
-        P4gTheme.section(root, t("Persiapan game Vita", "Vita game setup"));
-        addRow(root, "File game (.vpk)", gameUri() == null ? t("Pilih VPK", "Choose VPK") : gameName(),
-                v -> pick(PICK_GAME, "*/*", false));
-        play = new Button(this);
-        P4gTheme.button(play, true);
-        play.setAllCaps(false);
-        play.setText(t("Impor dan analisis VPK", "Import and analyze VPK"));
-        play.setTextSize(18);
-        root.addView(play, new LinearLayout.LayoutParams(-1, dp(54)));
-        play.setOnClickListener(v -> {
-            if (gameUri() == null || !gameReadable()) pick(PICK_GAME, "*/*", false);
-            else prepare();
-        });
-        if (VitaGameInstaller.installed(this)) {
-            TextView inventory = new TextView(this);
-            inventory.setText(VitaGameInstaller.installedSummary(this));
-            inventory.setTextColor(Color.LTGRAY);
-            inventory.setTextSize(13);
-            inventory.setPadding(0, dp(10), 0, dp(10));
-            root.addView(inventory);
-        }
-        TextView note = new TextView(this);
-        note.setText(t("Tahap ini menguji ekstraksi VPK, metadata, dan deteksi ELF ARM. Recompilasi serta runtime Vita masih tahap eksperimen dan belum diaktifkan sebagai tombol Play.",
-                "This stage tests VPK extraction, metadata, and ARM ELF discovery. Vita recompilation and runtime remain experimental and are not enabled as Play yet."));
-        note.setTextColor(Color.LTGRAY);
-        note.setTextSize(13);
-        note.setPadding(0, dp(8), 0, dp(8));
-        root.addView(note);
+        P4gTheme.section(root,t("Game terpasang","Installed game"));
+        TextView inventory=new TextView(this);inventory.setText(VitaGameInstaller.installedSummary(this));
+        inventory.setTextColor(P4gTheme.TEXT);inventory.setTextSize(13);inventory.setPadding(dp(10),dp(10),dp(10),dp(10));
+        inventory.setBackgroundColor(P4gTheme.PANEL);root.addView(inventory,new LinearLayout.LayoutParams(-1,-2));
+        boolean hasExecutable=false;
+        try{hasExecutable=VitaGameInstaller.mainExecutable(this)!=null;}catch(Exception ignored){}
+        Button recomp=new Button(this);P4gTheme.button(recomp,true);recomp.setAllCaps(false);
+        recomp.setText(t("Analisis & recompilasi","Analyze & recompile"));recomp.setEnabled(hasExecutable);
+        LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(52));rp.topMargin=dp(14);root.addView(recomp,rp);
+        recomp.setOnClickListener(v->startActivity(new Intent(this,VitaRecompActivity.class)));
+        Button logs=new Button(this);P4gTheme.button(logs,false);logs.setAllCaps(false);logs.setText(t("Log diagnostik","Diagnostic logs"));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.topMargin=dp(6);root.addView(logs,lp);
+        logs.setOnClickListener(v->startActivity(new Intent(this,VitaLogsActivity.class)));
+        TextView limitation=new TextView(this);
+        limitation.setText(t("Catatan: recompilasi menghasilkan source C dan laporan. Runtime Vita lengkap, HLE, renderer GXM, dan tombol Play belum tersedia.",
+            "Note: recompilation produces C source and reports. A complete Vita runtime, HLE, GXM renderer, and Play action are not available yet."));
+        limitation.setTextColor(P4gTheme.YELLOW);limitation.setTextSize(12);limitation.setPadding(0,dp(14),0,dp(10));root.addView(limitation);
         addLauncherSettings(root);
-        ScrollView setup = new ScrollView(this);
-        setup.setBackgroundColor(P4gTheme.BACKGROUND);
-        setup.setFillViewport(true);
-        setup.addView(root);
-        setContentView(setup);
-        applySafeAreaInsets(setup);
-        return;
-        }
-
-        play = new Button(this);
-        P4gTheme.button(play, true);
-        play.setTextSize(22);
-        play.setText(t("Jogar", "Play"));
-        LinearLayout.LayoutParams playLayout = new LinearLayout.LayoutParams(-1, dp(54));
-        playLayout.leftMargin = dp(18);
-        playLayout.rightMargin = dp(18);
-        playLayout.bottomMargin = dp(10);
-        play.setOnClickListener(v -> installShadersAndPlay());
-
-        LinearLayout quick = settingsGroup(root, "display", t("Tela e gráficos", "Display and graphics"), "", false);
-        LinearLayout controls = settingsGroup(root, "controls", t("Controles", "Controls"), "", false);
-        LinearLayout content = settingsGroup(root, "content", t("Jogo, saves e mods", "Game, saves and mods"), "", false);
-        addLauncherSettings(root);
-        LinearLayout overlay = settingsGroup(root, "overlay", t("Monitor de desempenho", "Performance monitor"), "", false);
-        LinearLayout support = settingsGroup(root, "more", t("Mais opções", "More options"), "", false);
-        addRow(quick, t("Predefinição gráfica", "Graphics preset"), t("Escolher", "Choose"), v ->
-                new P4gDialog.Builder(this).setTitle(t("Predefinição gráfica", "Graphics preset"))
-                        .setItems(new String[] {t("Desempenho", "Performance"), t("Equilibrado", "Balanced"), t("Qualidade", "Quality")},
-                                (dialog, which) -> applyPreset(new String[] {"performance", "normal", "quality"}[which])).show());
-        addRow(support, t("Perfis salvos", "Saved profiles"), t("Escolher", "Choose"), v ->
-                new P4gDialog.Builder(this).setTitle(t("Perfis salvos", "Saved profiles"))
-                        .setItems(new String[] {t("Perfil 1", "Profile 1"), t("Perfil 2", "Profile 2"), t("Perfil 3", "Profile 3")},
-                                (dialog, which) -> showProfile(which + 1)).show());
-
-        P4gTheme.section(content, t("Atualização do jogo", "Game update"));
-        addStorageMode(content);
-        TextView updateHelp = new TextView(this);
-        updateHelp.setText(directMode() ? t("Mantenha o jogo base e o update acessíveis para jogar.", "Keep the base game and update accessible to play.") : t(
-                "Para aplicar o update, selecione novamente o NSP/XCI original e o update NSP. A atualização depende de blocos do jogo base. Depois da preparação, os arquivos NSP não serão necessários para jogar.",
-                "To apply an update, select the original NSP/XCI again and the update NSP. A Switch update depends on blocks from the base game and cannot use only the already extracted files. Neither NSP is needed to play after preparation finishes."));
-        updateHelp.setTextColor(Color.LTGRAY);
-        updateHelp.setTextSize(14);
-        updateHelp.setPadding(0, dp(4), 0, dp(8));
-        content.addView(updateHelp);
-        addRow(content, t("Jogo base original (NSP/XCI)", "Original base game (NSP/XCI)"),
-                gameUri() == null ? t("Escolher", "Choose") : gameName(), v -> pick(PICK_GAME, "*/*", false));
-        addRow(content, t("Arquivo do update (.nsp)", "Update file (.nsp)"),
-                updateUri() == null ? t("Escolher", "Choose") : updateName(), v -> pick(PICK_UPDATE, "*/*", false));
-        addRow(content, t("Aplicar update", "Apply update"), t("Preparar", "Prepare"), v -> {
-            if (!hasAccess()) askAccess();
-            else if (gameUri() == null || !gameReadable()) pick(PICK_GAME, "*/*", false);
-            else if (updateUri() == null || !updateReadable()) pick(PICK_UPDATE, "*/*", false);
-            else if (!hasKeys()) pick(PICK_KEYS, "*/*", true);
-            else prepare();
-        });
-        P4gTheme.section(content, t("Saves e mods", "Saves & mods"));
-        LinearLayout diagnostics = settingsGroup(support, "logs", t("Logs e diagnóstico", "Logs & diagnostics"), "", false);
-        P4gTheme.section(support, t("Comunidade", "Community"));
-        addRow(support, "GitHub", t("Abrir", "Open"),
-                v -> openExternal("https://github.com/nxdevxz/p4g-android"));
-        addRow(support, "Discord", t("Entrar", "Join"),
-                v -> openExternal("https://discord.gg/yF6FtNK6rM"));
-        addRow(support, t("Reportar um problema", "Report an issue"), t("Abrir", "Open"),
-                v -> openExternal("https://github.com/nxdevxz/p4g-android/issues/new/choose"));
-        for (final Option o : options) {
-            String group = optionGroup(o.key);
-            if (isOverlayToggle(o.key)) {
-                CheckBox toggle = new CheckBox(this);
-                toggle.setText(t(o.pt, o.en));
-                toggle.setTextColor(P4gTheme.TEXT);
-                toggle.setTextSize(16);
-                toggle.setMinHeight(dp(44));
-                toggle.setPadding(dp(4), 0, dp(4), 0);
-                toggle.setButtonTintList(android.content.res.ColorStateList.valueOf(P4gTheme.YELLOW));
-                toggle.setChecked("1".equals(o.values[o.pick]));
-                toggle.setTag(o);
-                toggle.setOnClickListener(v -> {
-                    o.pick = ((CheckBox) v).isChecked() ? 1 : 0;
-                    save();
-                });
-                overlay.addView(toggle, new LinearLayout.LayoutParams(-1, -2));
-                continue;
-            }
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(0, dp(2), 0, dp(2));
-            TextView name = new TextView(this);
-            name.setText(t(o.pt, o.en));
-            name.setTextColor(Color.WHITE);
-            name.setTextSize(16);
-            row.addView(name, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-            final Button value = new Button(this);
-            P4gTheme.button(value, false);
-            compactButton(value);
-            value.setAllCaps(false);
-            value.setMinWidth(dp(110));
-            value.setMaxWidth(dp(160));
-            row.addView(value);
-            value.setOnClickListener(v -> {
-                String[] labels = new String[o.values.length];
-                for (int i = 0; i < labels.length; i++) labels[i] = t(o.labelsPt[i], o.labelsEn[i]);
-                new P4gDialog.Builder(this).setTitle(t(o.pt, o.en)).setSingleChoiceItems(labels, o.pick, (dialog, which) -> {
-                    dialog.dismiss();
-                    o.pick = which;
-                    if (save()) value.setText(label(o));
-                }).show();
-            });
-            value.setTag(o);
-            (group.equals("logs") ? diagnostics :
-                    group.equals("overlay") ? overlay : group.equals("controls") ? controls : quick).addView(row);
-        }
-        addDriverRow(quick);
-        addLogsRow(diagnostics);
-
-        LinearLayout edit = new LinearLayout(this);
-        edit.setOrientation(LinearLayout.HORIZONTAL);
-        edit.setGravity(Gravity.CENTER_VERTICAL);
-        edit.setPadding(0, dp(2), 0, dp(2));
-        TextView editName = new TextView(this);
-        editName.setText(t("Posição dos controles", "Controls position"));
-        editName.setTextColor(Color.WHITE);
-        editName.setTextSize(16);
-        edit.addView(editName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Button editButton = new Button(this);
-        P4gTheme.button(editButton, false);
-        compactButton(editButton);
-        editButton.setAllCaps(false);
-        editButton.setMinWidth(dp(110));
-        editButton.setText(t("Editar layout", "Edit layout"));
-        edit.addView(editButton);
-        editButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (!hasAccess()) {
-                    askAccess();
-                    return;
-                }
-                save();
-                startActivity(new Intent(Launcher.this, ControlsEditor.class));
-            }
-        });
-        controls.addView(edit);
-
-        // Keep the reset action as the final item in every settings section.
-        addResetRow(quick, "quick");
-        addResetRow(controls, "controls");
-        addResetRow(overlay, "overlay");
-        addResetRow(diagnostics, "logs");
-
-        // Saves: in from a ZIP or a folder (a Switch backup or another player's), out to a ZIP in Download.
-        LinearLayout saves = new LinearLayout(this);
-        saves.setOrientation(LinearLayout.HORIZONTAL);
-        saves.setGravity(Gravity.CENTER_VERTICAL);
-        saves.setPadding(0, dp(2), 0, dp(2));
-        TextView savesName = new TextView(this);
-        savesName.setText(t("Saves", "Saves"));
-        savesName.setTextColor(Color.WHITE);
-        savesName.setTextSize(16);
-        saves.addView(savesName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Button importButton = new Button(this);
-        P4gTheme.button(importButton, false);
-        compactButton(importButton);
-        importButton.setAllCaps(false);
-        importButton.setMinWidth(dp(88));
-        importButton.setText(t("Importar", "Import"));
-        saves.addView(importButton);
-        Button exportButton = new Button(this);
-        P4gTheme.button(exportButton, false);
-        compactButton(exportButton);
-        exportButton.setAllCaps(false);
-        exportButton.setMinWidth(dp(88));
-        exportButton.setText(t("Exportar", "Export"));
-        saves.addView(exportButton);
-        importButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (!hasAccess()) {
-                    askAccess();
-                    return;
-                }
-                askImport();
-            }
-        });
-        exportButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (!hasAccess()) {
-                    askAccess();
-                    return;
-                }
-                exportSaves();
-            }
-        });
-        content.addView(saves);
-
-        // Translation CPK import
-        LinearLayout transRow = new LinearLayout(this);
-        transRow.setOrientation(LinearLayout.HORIZONTAL);
-        transRow.setGravity(Gravity.CENTER_VERTICAL);
-        transRow.setPadding(0, dp(2), 0, dp(2));
-        TextView transName = new TextView(this);
-        transName.setText(t("Tradução / Mod CPK", "Translation / CPK mod"));
-        transName.setTextColor(Color.WHITE);
-        transName.setTextSize(16);
-        transRow.addView(transName, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Button transButton = new Button(this);
-        P4gTheme.button(transButton, false);
-        compactButton(transButton);
-        transButton.setAllCaps(false);
-        transButton.setMinWidth(dp(110));
-        transButton.setText(t("Importar CPK", "Import CPK"));
-        transRow.addView(transButton);
-        transButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (!hasAccess()) {
-                    askAccess();
-                    return;
-                }
-                pick(PICK_CPK, "*/*", false);
-            }
-        });
-        content.addView(transRow);
-        addModsRow(content);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(P4gTheme.BACKGROUND);
-        scroll.setFillViewport(true);
-        scroll.addView(root);
-        LinearLayout screen = new LinearLayout(this);
-        screen.setOrientation(LinearLayout.VERTICAL);
-        screen.setBackgroundColor(P4gTheme.BACKGROUND);
-        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        screen.addView(play, playLayout);
-        setContentView(screen);
-        applySafeAreaInsets(screen);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(P4gTheme.BACKGROUND);scroll.setFillViewport(true);scroll.addView(root);
+        setContentView(scroll);applySafeAreaInsets(scroll);
     }
 
     boolean installingShaders;
@@ -878,20 +566,8 @@ public class Launcher extends Activity {
 
     void refresh() {
         if (installingShaders || importingSaves || isFinishing() || isDestroyed()) return;
-        final int generation = ++refreshGeneration;
-        if (play != null) play.setEnabled(false);
-        status.setText("Memeriksa inventaris VPK…");
-        new Thread(() -> {
-            boolean installed = VitaGameInstaller.installed(this);
-            String summary = installed ? VitaGameInstaller.installedSummary(this) : "Belum ada VPK yang diimpor.";
-            runOnUiThread(() -> {
-                if (generation != refreshGeneration || isFinishing() || isDestroyed()) return;
-                readyForPlay = false;
-                build(false);
-                if (play != null) play.setEnabled(true);
-                status.setText(summary);
-            });
-        }, "Vita-vpk-check").start();
+        readyForPlay=false;
+        build(false);
     }
 
     void updateButtons(View v) {

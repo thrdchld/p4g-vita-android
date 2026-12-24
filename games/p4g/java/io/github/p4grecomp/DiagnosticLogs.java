@@ -59,7 +59,7 @@ final class DiagnosticLogs {
             OutputStream stream = resolver.openOutputStream(uri);
             if (stream == null) throw new IOException("Could not open the log file.");
             try (BufferedWriter out = new BufferedWriter(new OutputStreamWriter(stream, StandardCharsets.UTF_8))) {
-                out.write("Persona 4 Golden diagnostics\n");
+                out.write("Persona 4 Golden / Vita recompilation diagnostics\n");
                 out.write("Captured: " + new Date() + "\n");
                 out.write("Device: " + Build.MANUFACTURER + " " + Build.MODEL
                         + " | Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\n");
@@ -71,6 +71,10 @@ final class DiagnosticLogs {
                 }
                 File previous = new File(root, "nx.log.prev");
                 if (previous.isFile()) writeRuntimeTail(out, previous, "Previous runtime session");
+                try { writeRuntimeTail(out, VitaGameInstaller.logFile(context), "Vita import diagnostics"); }
+                catch (IOException e) { out.write("Vita import log unavailable: " + e + "\n"); }
+                try { writeRuntimeTail(out, VitaGameInstaller.latestLog(context), "Vita recompiler output"); }
+                catch (IOException e) { out.write("Vita recompiler log unavailable: " + e + "\n"); }
             }
             values.clear();
             values.put(MediaStore.Downloads.IS_PENDING, 0);
@@ -90,7 +94,7 @@ final class DiagnosticLogs {
             try {
                 logcat = new ProcessBuilder("/system/bin/logcat", "-b", "main", "-b", "crash",
                         "-v", "threadtime", "-t", Integer.toString(MAX_LINES),
-                        "--uid=" + Process.myUid(), "p4g:V", "P4G-Launch:V", "P4G-Saves:V",
+                        "--uid=" + Process.myUid(), "p4g:V", "P4G-Launch:V", "P4G-Saves:V", "VitaAndroidHost:V", "VitaRecomp:V",
                         "AndroidRuntime:E", "libc:F", "*:S")
                         .redirectErrorStream(true).redirectOutput(snapshot).start();
             } catch (IOException e) {

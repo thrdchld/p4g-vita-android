@@ -50,6 +50,11 @@
             android:theme="@android:style/Theme.Material.NoActionBar"
             android:screenOrientation="sensorPortrait"
             />
+        <activity android:name=".VitaRecompActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" android:screenOrientation="sensorPortrait" />
+        <activity android:name=".VitaLogsActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" android:screenOrientation="sensorPortrait" />
+        <!-- Legacy controls editor is retained but not exposed in the Vita launcher. -->
         <!-- Where the on-screen controls go (NX_TOUCH_LAYOUT), full screen like the game. -->
         <activity
             android:name=".ControlsEditor"
