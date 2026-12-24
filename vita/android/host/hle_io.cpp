@@ -4,6 +4,7 @@
 #include <android/log.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <algorithm>
@@ -28,10 +29,19 @@ constexpr int SCE_O_RDONLY = 1, SCE_O_WRONLY = 2, SCE_O_RDWR = 3;
 constexpr int SCE_O_APPEND = 0x100, SCE_O_CREAT = 0x200;
 constexpr int SCE_O_TRUNC = 0x400, SCE_O_EXCL = 0x800;
 struct Mount { fs::path root; bool writable; };
+struct VitaStat { uint32_t mode, attr; uint64_t size; uint8_t rest[72]; };
+struct VitaDirent { VitaStat stat; char name[256]; uint32_t private_data, dummy; };
+static_assert(sizeof(VitaStat)==0x58, "SceIoStat size");
+static_assert(sizeof(VitaDirent)==0x160, "SceIoDirent size");
 struct FileHandle { int fd = -1; std::mutex mutex; ~FileHandle(){ if(fd>=0) ::close(fd); } };
+struct DirectoryHandle {
+    DIR *dir = nullptr; fs::path path; std::mutex mutex;
+    ~DirectoryHandle(){ if(dir) closedir(dir); }
+};
 std::mutex g_mutex;
 std::unordered_map<std::string, Mount> g_mounts;
 std::unordered_map<uint32_t, std::shared_ptr<FileHandle>> g_files;
+std::unordered_map<uint32_t, std::shared_ptr<DirectoryHandle>> g_directories;
 std::atomic<uint32_t> g_next_uid{0x1000};
 uint32_t err(int e) { if(e<=0)e=EIO; return ERRNO_BASE | (static_cast<uint32_t>(e)&0xffffu); }
 void fail(int e) { r0=err(e); }
@@ -72,6 +82,17 @@ bool resolve(const std::string &guest,bool write,fs::path *host) {
 std::shared_ptr<FileHandle> get_file(uint32_t uid){
     std::lock_guard<std::mutex> lock(g_mutex);auto it=g_files.find(uid);
     return it==g_files.end()?nullptr:it->second;
+}
+std::shared_ptr<DirectoryHandle> get_directory(uint32_t uid){
+    std::lock_guard<std::mutex> lock(g_mutex);auto it=g_directories.find(uid);
+    return it==g_directories.end()?nullptr:it->second;
+}
+void fill_stat(const struct stat &st, VitaStat *out){
+    memset(out,0,sizeof(*out));
+    out->mode=(S_ISDIR(st.st_mode)?0010000u:0020000u)|
+              (static_cast<uint32_t>(st.st_mode)&0777u);
+    out->attr=S_ISDIR(st.st_mode)?0x10u:0x20u;
+    out->size=static_cast<uint64_t>(st.st_size);
 }
 }
 extern "C" void vita_hle_io_init(const char *game_root,const char *data_root) {
@@ -152,12 +173,39 @@ extern "C" void vita_hle_sceIoGetstat(void) {
     std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
     fs::path path;if(!resolve(guest,false,&path)){fail(errno);return;}
     struct stat st{};if(stat(path.c_str(),&st)!=0){fail(errno);return;}
-    struct VitaStat {uint32_t mode,attr;uint64_t size;uint8_t rest[72];};
-    static_assert(sizeof(VitaStat)==0x58,"SceIoStat size");
     auto *out=static_cast<VitaStat*>(vita_mem_ptr(r1,sizeof(VitaStat)));
     if(!out){fail(EFAULT);return;}
-    memset(out,0,sizeof(*out));
-    out->mode=(S_ISDIR(st.st_mode)?0010000u:0020000u)|(static_cast<uint32_t>(st.st_mode)&0777u);
-    out->attr=S_ISDIR(st.st_mode)?0x10u:0x20u;out->size=static_cast<uint64_t>(st.st_size);
+    fill_stat(st,out);
     success(0);
+}
+extern "C" void vita_hle_sceIoDopen(void) {
+    std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
+    fs::path path;if(!resolve(guest,false,&path)){fail(errno);return;}
+    DIR *dir=opendir(path.c_str());if(!dir){fail(errno);return;}
+    auto handle=std::make_shared<DirectoryHandle>();handle->dir=dir;handle->path=path;
+    uint32_t uid=g_next_uid.fetch_add(1,std::memory_order_relaxed);
+    {std::lock_guard<std::mutex> lock(g_mutex);g_directories.emplace(uid,std::move(handle));}
+    success(static_cast<int>(uid));
+}
+extern "C" void vita_hle_sceIoDread(void) {
+    auto handle=get_directory(r0);if(!handle){fail(EBADF);return;}
+    auto *out=static_cast<VitaDirent*>(vita_mem_ptr(r1,sizeof(VitaDirent)));
+    if(!out){fail(EFAULT);return;}
+    std::lock_guard<std::mutex> lock(handle->mutex);
+    errno=0;struct dirent *entry=readdir(handle->dir);
+    if(!entry){if(errno)fail(errno);else success(0);return;}
+    memset(out,0,sizeof(*out));
+    size_t n=strnlen(entry->d_name,sizeof(out->name)-1);
+    memcpy(out->name,entry->d_name,n);out->name[n]=0;
+    struct stat st{};fs::path child=handle->path/entry->d_name;
+    if(stat(child.c_str(),&st)==0)fill_stat(st,&out->stat);
+    success(1);
+}
+extern "C" void vita_hle_sceIoDclose(void) {
+    std::shared_ptr<DirectoryHandle> handle;
+    {std::lock_guard<std::mutex> lock(g_mutex);auto it=g_directories.find(r0);
+     if(it==g_directories.end()){fail(EBADF);return;}handle=it->second;g_directories.erase(it);}
+    std::lock_guard<std::mutex> lock(handle->mutex);
+    DIR *dir=handle->dir;handle->dir=nullptr;
+    if(closedir(dir)!=0){fail(errno);return;}success(0);
 }
