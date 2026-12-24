@@ -20,11 +20,22 @@ final class VitaModuleConfig {
         final String name;
         final long initArrayAddress;
         final int initArrayCount;
-        Info(long startAddress, String name, long initArrayAddress, int initArrayCount) {
+        final long moduleNid, gpValue, moduleStop;
+        final long exportTop, exportEnd, importTop, importEnd;
+        Info(long startAddress, String name, long initArrayAddress, int initArrayCount,
+             long moduleNid, long gpValue, long moduleStop,
+             long exportTop, long exportEnd, long importTop, long importEnd) {
             this.startAddress = startAddress;
             this.name = name;
             this.initArrayAddress = initArrayAddress;
             this.initArrayCount = initArrayCount;
+            this.moduleNid = moduleNid;
+            this.gpValue = gpValue;
+            this.moduleStop = moduleStop;
+            this.exportTop = exportTop;
+            this.exportEnd = exportEnd;
+            this.importTop = importTop;
+            this.importEnd = importEnd;
         }
     }
 
@@ -87,14 +98,26 @@ final class VitaModuleConfig {
                     .replaceAll("[^A-Za-z0-9_.-]", "_");
             if (name.isEmpty()) name = "unnamed";
 
+            long gpValue = readU32(in, moduleInfo + 0x20);
+            long exportTop = readU32(in, moduleInfo + 0x24);
+            long exportEnd = readU32(in, moduleInfo + 0x28);
+            long importTop = readU32(in, moduleInfo + 0x2C);
+            long importEnd = readU32(in, moduleInfo + 0x30);
+            long moduleNid = readU32(in, moduleInfo + 0x34);
             long moduleStart = readU32(in, moduleInfo + 0x44);
+            long moduleStop = readU32(in, moduleInfo + 0x48);
+            if (exportTop > exportEnd || importTop > importEnd ||
+                    exportEnd > execFilesz || importEnd > execFilesz)
+                throw new IOException("Rentang tabel export/import berada di luar executable segment.");
             if (moduleStart == 0 || (moduleStart & 0x3FFFFFFEL) >= execFilesz)
                 throw new IOException("module_start nol atau di luar executable segment.");
             long address = (execVaddr + moduleStart) & 0xFFFFFFFFL;
             if (address < execVaddr || address > 0xFFFFFFFFL)
                 throw new IOException("Alamat module_start overflow.");
             long[] initArray = findInitArray(in, loadRanges);
-            return new Info(address, name, initArray[0], (int)initArray[1]);
+            return new Info(address, name, initArray[0], (int)initArray[1],
+                    moduleNid, gpValue, moduleStop,
+                    exportTop, exportEnd, importTop, importEnd);
         }
     }
 
@@ -111,6 +134,22 @@ final class VitaModuleConfig {
         try (java.io.Writer out = new java.io.OutputStreamWriter(
                 new java.io.FileOutputStream(header, false), StandardCharsets.UTF_8)) {
             out.write(content);
+        }
+        File metadata = new File(outputDir, "vita_module_metadata.tsv");
+        try (java.io.Writer out = new java.io.OutputStreamWriter(
+                new java.io.FileOutputStream(metadata, false), StandardCharsets.UTF_8)) {
+            out.write("module_name\\tmodule_nid\\tgp_value\\tmodule_start\\tmodule_stop\\texport_top\\texport_end\\timport_top\\timport_end\\tinit_array_address\\tinit_array_count\\n");
+            out.write(info.name + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.moduleNid) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.gpValue) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.startAddress) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.moduleStop) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.exportTop) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.exportEnd) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.importTop) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.importEnd) + "\\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.initArrayAddress) + "\\t" +
+                    info.initArrayCount + "\\n");
         }
     }
 
