@@ -459,3 +459,15 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     vita_hle_thread_leave_main();vita_mem_free();
     return waitResult==0&&deleteResult==0&&threadStatus==42u?0:-1;
 }
+
+extern "C" int vita_hle_thread_has_active_workers(void) {
+    for(unsigned i=0;i<MAX_GUEST_THREADS;i++) {
+        GuestThread* t=&g_threads[i];
+        if(!t->used||!t->started)continue;
+        pthread_mutex_lock(&t->mutex);
+        bool active=!t->finished;
+        pthread_mutex_unlock(&t->mutex);
+        if(active)return 1;
+    }
+    return 0;
+}

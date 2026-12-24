@@ -16,6 +16,7 @@ void vita_hle_thread_enter_main(uint32_t stackBase, uint32_t stackSize);
 void vita_hle_thread_leave_main(void);
 void vita_hle_sysmem_reset(void);
 int vita_hle_thread_smoke(uint32_t entry);
+int vita_hle_thread_has_active_workers(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
 #endif
@@ -219,6 +220,11 @@ bool is_arm_elf32(const char* path) {
 }
 
 void try_load_local_module(ANativeActivity* activity) {
+    if (g_guest_memory_ready) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "A previous Vita guest runtime still owns memory; refusing a duplicate load.");
+        return;
+    }
     if (!activity) return;
 
     // externalDataPath is the user-accessible app-specific files directory
@@ -365,11 +371,16 @@ void on_stop(ANativeActivity*) {
 
 void on_destroy(ANativeActivity*) {
     if (g_guest_memory_ready) {
-        vita_hle_sysmem_reset();
-        vita_mem_free();
-        g_guest_memory_ready = false;
-        __android_log_print(ANDROID_LOG_INFO, kTag,
-                            "Guest memory released.");
+        if (vita_hle_thread_has_active_workers()) {
+            __android_log_print(ANDROID_LOG_WARN, kTag,
+                "Guest workers are still active; retaining guest memory to avoid use-after-free. Force-stop the app to terminate them.");
+        } else {
+            vita_hle_sysmem_reset();
+            vita_mem_free();
+            g_guest_memory_ready = false;
+            __android_log_print(ANDROID_LOG_INFO, kTag,
+                                "Guest memory released.");
+        }
     }
     __android_log_print(ANDROID_LOG_INFO, kTag, "NativeActivity destroyed.");
 }
