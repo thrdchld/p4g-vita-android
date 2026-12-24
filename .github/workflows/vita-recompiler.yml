@@ -180,7 +180,7 @@ jobs:
 
       - name: Test Vita app0/ux0 file I/O HLE on host
         run: |
-          c++ -std=c++17 -Wall -Wextra -Werror \
+          c++ -std=c++17 -Wall -Wextra -Werror -pthread \
             -I tests/native/stubs -I "$RUNNER_TEMP/vitarecomp/include" \
             vita/android/host/hle_io.cpp tests/native/vita_io_hle_test.cpp \
             -o "$RUNNER_TEMP/vita-io-hle-test"
