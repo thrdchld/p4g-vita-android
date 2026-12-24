@@ -26,6 +26,7 @@ def main() -> int:
             str(ROOT / "tests/java/VitaBatchAnalyzerTest.java"),
             str(ROOT / "tests/java/VitaImportResolverTest.java"),
             str(ROOT / "tests/VitaModuleConfigTest.java"),
+            str(ROOT / "tests/VitaModuleSymbolsTest.java"),
         ]
         classes = tmp / "classes"
         classes.mkdir()
@@ -38,6 +39,8 @@ def main() -> int:
                         "io.github.p4grecomp.VitaImportResolverTest"], check=True)
         subprocess.run(["java", "-cp", str(classes),
                         "io.github.p4grecomp.VitaModuleConfigTest"], check=True)
+        subprocess.run(["java", "-cp", str(classes),
+                        "io.github.p4grecomp.VitaModuleSymbolsTest"], check=True)
     return 0
 
 if __name__ == "__main__":
