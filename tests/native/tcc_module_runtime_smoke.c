@@ -139,6 +139,20 @@ int main(int argc, char **argv) {
         fprintf(stderr, "module metadata/dispatch registration mismatch\n");
         return 1;
     }
+    make_path(path, sizeof(path), module, "vita_hle_coverage.tsv");
+    FILE *coverage = fopen(path, "r");
+    if (!coverage) { perror("vita_hle_coverage.tsv"); return 1; }
+    char coverage_text[2048] = {0};
+    size_t coverage_bytes = fread(coverage_text, 1, sizeof(coverage_text) - 1, coverage);
+    fclose(coverage);
+    if (coverage_bytes == 0 ||
+        !strstr(coverage_text, "vita_hle_sceKernelGetProcessId\t") ||
+        !strstr(coverage_text, "IMPLEMENTED_HOST") ||
+        !strstr(coverage_text, "vita_hle_nid_DEADBEEF") ||
+        !strstr(coverage_text, "FALLBACK_TRAP")) {
+        fprintf(stderr, "HLE coverage report is incomplete\n");
+        return 1;
+    }
     r0 = 0; vita_dispatch(0, entry);
     if (r0 != 42) { fprintf(stderr, "translated function returned %u\n", r0); return 1; }
     r0 = 0; vita_dispatch(0, 0x81000090u);
