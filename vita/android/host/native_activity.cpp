@@ -28,6 +28,9 @@ namespace {
 
 constexpr char kTag[] = "VitaAndroidHost";
 constexpr uint32_t kMaxGuestMemory = 256u * 1024u * 1024u;
+constexpr uint32_t kGuestHeapBytes = 48u * 1024u * 1024u;
+constexpr uint32_t kGuestStackBytes = 4u * 1024u * 1024u;
+constexpr uint64_t kGuestPageMask = 0xFFFu;
 bool g_guest_memory_ready = false;
 
 void log_device_profile() {
@@ -256,15 +259,26 @@ void try_load_local_module(ANativeActivity* activity) {
     }
 
     const uint32_t span = info.highest - info.lowest;
-    if (span == 0 || span > kMaxGuestMemory) {
+    const uint64_t heapBase64 =
+        (static_cast<uint64_t>(info.highest) + kGuestPageMask) & ~kGuestPageMask;
+    const uint64_t stackBase64 = heapBase64 + kGuestHeapBytes;
+    const uint64_t stackTop64 = stackBase64 + kGuestStackBytes;
+    const uint64_t totalBytes64 = stackTop64 - info.lowest;
+    if (span == 0 || totalBytes64 > kMaxGuestMemory ||
+        stackTop64 > 0xFFFFFFFFull || heapBase64 > 0xFFFFFFFFull) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "Rejected local ELF: guest segment span is outside the 256 MiB limit.");
+            "Rejected local ELF: ELF + 48 MiB heap + 4 MiB stack exceeds the 256 MiB guest window.");
         return;
     }
+    const uint32_t heapBase = static_cast<uint32_t>(heapBase64);
+    const uint32_t stackTop = static_cast<uint32_t>(stackTop64) & ~0xFu;
+    const size_t guestBytes = static_cast<size_t>(totalBytes64);
 
-    if (vita_mem_init(info.lowest, span) != 0) {
+    // The ELF PT_LOAD range alone is not enough: SceLibc malloc and ARM push/pop
+    // instructions need backed guest memory beyond the final segment.
+    if (vita_mem_init(info.lowest, guestBytes) != 0) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-                            "Could not reserve guest memory for local ELF.");
+                            "Could not reserve guest memory, heap and stack.");
         return;
     }
 
@@ -275,10 +289,13 @@ void try_load_local_module(ANativeActivity* activity) {
         return;
     }
 
+    vita_heap_init(heapBase, kGuestHeapBytes);
+    sp = stackTop;
     g_guest_memory_ready = true;
     __android_log_print(ANDROID_LOG_INFO, kTag,
-        "Loaded %d PT_LOAD segment(s) into guest memory: 0x%08X-0x%08X (%u bytes).",
-        info.segments, info.lowest, info.highest, span);
+        "Loaded %d PT_LOAD segment(s): ELF=0x%08X-0x%08X (%u bytes), heap=0x%08X+%u MiB, stack_top=0x%08X, guest_window=%zu bytes.",
+        info.segments, info.lowest, info.highest, span, heapBase,
+        kGuestHeapBytes / (1024u * 1024u), stackTop, guestBytes);
 
 #ifdef VITA_RECOMP_MODULE
     vita_register_functions();
