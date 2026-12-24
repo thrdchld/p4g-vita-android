@@ -5,6 +5,10 @@
 #include <cstdio>
 #include <cstdlib>
 
+extern "C" {
+#include "vitarecomp/cpu.h"
+}
+
 namespace {
 constexpr char kTag[] = "VitaAndroidHost";
 std::atomic<uint32_t> g_trap_count{0};
@@ -16,8 +20,17 @@ std::atomic<uint32_t> g_trap_count{0};
         "RUNTIME_TRAP category=%s count=%u guest_pc=0x%08X detail=%s",
         category, count, address, detail ? detail : "(none)");
     __android_log_print(ANDROID_LOG_ERROR, kTag,
+        "GUEST_CPU r0=%08X r1=%08X r2=%08X r3=%08X r4=%08X r5=%08X r6=%08X r7=%08X",
+        r0, r1, r2, r3, r4, r5, r6, r7);
+    __android_log_print(ANDROID_LOG_ERROR, kTag,
+        "GUEST_CPU r8=%08X r9=%08X r10=%08X r11=%08X r12=%08X sp=%08X lr=%08X",
+        r8, r9, r10, r11, r12, sp, lr);
+    __android_log_print(ANDROID_LOG_ERROR, kTag,
+        "GUEST_FLAGS N=%d Z=%d C=%d V=%d", flag_n, flag_z, flag_c, flag_v);
+    __android_log_print(ANDROID_LOG_ERROR, kTag,
         "TEST_DIAGNOSIS: execution stopped at the first unsupported runtime operation. "
-        "Capture the complete VitaAndroidHost log and fix this category before retesting.");
+        "The guest registers above identify the call context; capture the complete "
+        "VitaAndroidHost log before changing HLE behavior.");
     std::abort();
 }
 }  // namespace
