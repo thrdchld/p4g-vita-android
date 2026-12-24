@@ -36,6 +36,8 @@ jobs:
             io.github.p4grecomp.LauncherSettingsTest
       - name: Test saves, mods and installation
         run: python3 tests/test_app_flow.py
+      - name: Test Vita VPK import and progress
+        run: python3 tests/test_vita_import.py
       - name: Test native helpers
         shell: bash
         run: |
