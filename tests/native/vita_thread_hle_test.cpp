@@ -14,7 +14,7 @@ vfp_reg vfp_s[32]={};
 int fpscr_n=0,fpscr_z=0,fpscr_c=0,fpscr_v=0;
 uint32_t vita_mem_bad_access=0;
 }
-static uint8_t guestMemory[0x20000];
+static uint8_t guestMemory[0x120000];
 static uint32_t guestBase=0,guestSize=0,heapBase=0,heapSize=0,heapUsed=0;
 
 extern "C" int vita_mem_init(uint32_t base,size_t size) {
