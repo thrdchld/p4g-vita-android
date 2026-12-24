@@ -6,9 +6,12 @@ This is a Vita static-recompilation path inside the original P4G Android
 launcher, package `io.github.p4grecomp`. The inherited Switch runtime is not
 used as a substitute for Vita CPU or GXM support.
 
-**There is no playable P4G build yet.** The repository now has a real module
-startup path and a private build route, but the user's game-derived C has not
-been compiled into a device-tested P4G library.
+**There is no device-verified P4G boot yet.** The public launcher APK now
+contains the ARM64 TinyCC compiler, Vita runtime, and a private header bundle.
+At Play time the app splits the existing generated C, installs the headers,
+maps the original ARM32 ELF, compiles the C in bounded object units, links
+imports, and calls the generated `module_start`. The real P4G output has not
+yet been compiled and executed on the target tablet.
 
 ## CPU and build architecture
 
@@ -24,10 +27,13 @@ armrecomp: cover -> funcs -> discover -> emit
 generated C + named import symbols
        |
        v
-Android NDK / Clang
+ARM64 TinyCC embedded in libp4g.so
        |
        v
-libp4g.so in the original io.github.p4grecomp APK
+bounded ARM64 object files + dispatch/import link
+       |
+       v
+guest-address dispatch in the original io.github.p4grecomp APK
 ```
 
 Changing the APK ABI to `armeabi-v7a` is not the solution. The guest
@@ -67,10 +73,15 @@ metadata. This does not require rerunning the full analyzer.
 
 ## Runtime bring-up path
 
-The private build path in [vita/README.md](../vita/README.md) compiles the local
-module C and import stubs into `libp4g.so` in the original
-`io.github.p4grecomp` package. The public CI build uses only synthetic modules;
-no P4G-derived source or binary is uploaded.
+The normal launcher APK contains the ARM64 host and TinyCC compiler, not
+game-derived code. At launch, `VitaTccAssets` unpacks a versioned private
+header bundle into app storage. The native worker then compiles the existing
+`recomp_funcs_parts/*.c` files into bounded object files, compiles the
+dispatch table and filtered import stubs, links them in memory, registers the
+dispatch table, and retains the TinyCC state while guest code runs. The
+optional private build path in [vita/README.md](../vita/README.md) can still
+build a game-specific native library offline. Public CI uses synthetic modules
+and synthetic generated C only; no P4G-derived source or binary is uploaded.
 
 The Android host currently:
 
@@ -80,23 +91,28 @@ The Android host currently:
 - registers the generated dispatch table;
 - runs the parsed `.init_array` constructors in order;
 - calls the parsed `module_start` entry with zero-initialized arguments;
-- links the runtime archive before generated import trap defaults, so existing
-  HLE implementations such as the upstream SceLibc subset win over traps.
+- resolves implemented HLE functions before retaining generated fallback
+  import traps, and writes `vita_hle_coverage.tsv` for the actual module;
+- executes the main module's parsed `.init_array` constructors and
+  `module_start` through guest-address dispatch.
 
-CI includes a synthetic duplicate `vita_hle_malloc` trap stub to verify that
-the real runtime HLE implementation wins at link time. This is a link-order
-regression test, not a P4G boot test.
+The runtime currently has initial ThreadMgr synchronization primitives,
+memory-block services, and app0/ux0/savedata0/temp0/cache0 file I/O. CI
+compiles a synthetic 12,000-function module split across 12 object units,
+checks HLE override versus fallback traps, and verifies the Android launcher
+contains the ARM64 compiler and headers. These are integration checks, not a
+real P4G boot test.
 
 ## Remaining runtime work
 
 - **Multi-module loading:** the analyzer inventories and translates modules,
   but complete runtime loading, relocation, dependency ordering and unloading
   for the full module set are not implemented.
-- **Kernel/HLE:** the upstream runtime provides a limited SceLibc HLE subset.
-  A first cooperative SceThreadmgr layer now handles user-thread create/start/
-  wait/delete/exit/delay and time queries. Mutexes, semaphores, event flags,
-  memory blocks, module services and other imported libraries still need
-  implementations based on actual import diagnostics.
+- **Kernel/HLE:** initial thread create/start/wait/delete/exit/delay, mutex,
+  semaphore, event-flag, memory-block, and file-I/O operations exist. This is
+  not full Vita kernel behavior; priority scheduling, callback semantics,
+  module services, and other firmware imports still need validation against
+  the actual P4G import manifest and first runtime traps.
 - **Graphics:** no Vita GXM renderer or shader/pipeline translation is complete.
   Switch NVN/Vulkan code and Vita3K-derived shader experiments are not evidence
   of a working GXM path.
@@ -130,12 +146,15 @@ earliest failure first.
 - [x] Reserve guest heap and stack and initialize SceLibc allocator.
 - [x] Add original-launcher private build path for generated module C.
 - [x] Add synthetic tests for dispatch and HLE-first link order.
-- [ ] Compile the user's real P4G module source and validate the resulting APK.
-- [ ] Boot the real module on physical Android hardware and inspect first trap.
+- [x] Package ARM64 TinyCC and a private Vita/Android header bundle in the original launcher.
+- [x] Compile/link a 12,000-function synthetic module through the same in-app TCC path.
+- [ ] Compile the user's existing P4G module source on the target device and verify the first module_start call.
+- [ ] Complete one real-device boot attempt and inspect the earliest runtime trap.
 
 ### 3. Compatibility
 - [x] Add initial SceThreadmgr create/start/wait/delete/exit/delay HLE and a synthetic worker-thread test.
-- [ ] Implement mutexes, semaphores, event flags and remaining SceKernel services.
+- [x] Add initial mutex, semaphore, event-flag, memory-block, and file-I/O HLE paths.
+- [ ] Validate their ABI/semantics against the P4G import manifest and runtime behavior.
 - [ ] Implement remaining firmware imports based on P4G's resolved import list.
 - [ ] Add multi-module dependency loading and required relocations.
 - [ ] Implement Vita GXM graphics and shader translation.
