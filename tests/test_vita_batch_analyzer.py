@@ -22,7 +22,9 @@ def main() -> int:
             str(src / "VitaGameInstaller.java"),
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaModuleConfig.java"),
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaBatchAnalyzer.java"),
+            str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaImportResolver.java"),
             str(ROOT / "tests/java/VitaBatchAnalyzerTest.java"),
+            str(ROOT / "tests/java/VitaImportResolverTest.java"),
         ]
         classes = tmp / "classes"
         classes.mkdir()
@@ -31,6 +33,8 @@ def main() -> int:
         subprocess.run(["java", "-cp", str(classes),
                         "io.github.p4grecomp.VitaBatchAnalyzerTest",
                         str(tmp / "game"), str(tmp / "analysis")], check=True)
+        subprocess.run(["java", "-cp", str(classes),
+                        "io.github.p4grecomp.VitaImportResolverTest"], check=True)
     return 0
 
 if __name__ == "__main__":
