@@ -30,24 +30,23 @@ def read_module_entry(elf_path: pathlib.Path) -> tuple[int, str]:
     if phentsize < 32 or phnum == 0 or phoff + phentsize * phnum > len(data):
         raise ValueError("invalid ELF program-header table")
 
-    loads = []
+    executable = None
     for i in range(phnum):
         p = phoff + i * phentsize
         p_type, p_offset, p_vaddr, _, p_filesz, p_memsz, p_flags, _ = struct.unpack_from("<IIIIIIII", data, p)
-        if p_type != PT_LOAD:
+        if p_type != PT_LOAD or not (p_flags & PF_X):
             continue
         if p_offset + p_filesz > len(data) or p_filesz > p_memsz:
-            raise ValueError(f"PT_LOAD segment {i} has invalid file/memory bounds")
-        loads.append((p_offset, p_vaddr, p_filesz, p_memsz, p_flags))
-    if not loads:
-        raise ValueError("ELF has no PT_LOAD segments")
+            raise ValueError(f"executable PT_LOAD segment {i} has invalid bounds")
+        executable = (p_offset, p_vaddr, p_filesz)
+        break  # Same rule as armrecomp: first executable PT_LOAD wins.
+    if executable is None:
+        raise ValueError("ELF has no executable PT_LOAD segment")
 
     seg_index, module_info_offset = entry >> 30, entry & 0x3FFFFFFF
-    if seg_index >= len(loads):
-        raise ValueError("e_entry references a missing PT_LOAD segment")
-    file_off, vaddr, filesz, _, flags = loads[seg_index]
-    if not (flags & PF_X):
-        raise ValueError("e_entry module-info segment is not executable")
+    if seg_index != 0:
+        raise ValueError("armrecomp currently supports module info in executable segment 0")
+    file_off, vaddr, filesz = executable
     if module_info_offset + 0x5C > filesz:
         raise ValueError(".sce_module_info is outside the executable segment")
     mi = file_off + module_info_offset

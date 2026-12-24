@@ -16,20 +16,24 @@ spec.loader.exec_module(module)
 def main() -> int:
     with tempfile.TemporaryDirectory() as td:
         path = pathlib.Path(td) / "fixture.elf"
-        base, offset = 0x81000000, 0x100
-        segment = bytearray(0x100)
-        struct.pack_into("<H", segment, 0x02, 0x0101)
-        segment[0x04:0x0D] = b"SYNTHETIC"
-        struct.pack_into("<I", segment, 0x44, 0x81)
+        data_segment = bytearray(0x20)
+        executable = bytearray(0x100)
+        struct.pack_into("<H", executable, 0x02, 0x0101)
+        executable[0x04:0x0D] = b"SYNTHETIC"
+        struct.pack_into("<I", executable, 0x44, 0x81)
         ident = b"\x7fELF" + bytes((1, 1, 1)) + bytes(9)
         header = struct.pack("<16sHHIIIIIHHHHHH", ident, 0xFE00, 40, 1,
-                             0, 52, 0, 0, 52, 32, 1, 0, 0, 0)
-        phdr = struct.pack("<IIIIIIII", 1, offset, base, base,
-                           len(segment), len(segment), 5, 0x1000)
-        image = bytearray(offset + len(segment))
+                             0, 52, 0, 0, 52, 32, 2, 0, 0, 0)
+        data_phdr = struct.pack("<IIIIIIII", 1, 0x100, 0x81200000, 0x81200000,
+                                len(data_segment), len(data_segment), 6, 0x1000)
+        exec_phdr = struct.pack("<IIIIIIII", 1, 0x200, 0x81000000, 0x81000000,
+                                len(executable), len(executable), 5, 0x1000)
+        image = bytearray(0x200 + len(executable))
         image[:len(header)] = header
-        image[52:84] = phdr
-        image[offset:] = segment
+        image[52:84] = data_phdr
+        image[84:116] = exec_phdr
+        image[0x100:0x120] = data_segment
+        image[0x200:] = executable
         path.write_bytes(image)
         entry, name = module.read_module_entry(path)
         assert entry == 0x81000081, hex(entry)
