@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
     make_path(path, sizeof(path), imports, "vita_hle_nid_DEADBEEF.c");
     write_file(path,
         "#include \"vitarecomp/recomp_rt.h\"\n"
-        "void vita_hle_nid_DEADBEEF(void) { vita_trap_import(0x810000A0, 0xDEADBEEF, \"missing import\"); }\n");
+        "void vita_hle_nid_DEADBEEF(void) { vita_trap_import(0x810000B0, 0xDEADBEEF, \"missing import\"); }\n");
     make_path(path, sizeof(path), module, "vita_module_config.h");
     write_file(path,
         "#define VITA_MODULE_START_ADDR 0x81000080u\n"
