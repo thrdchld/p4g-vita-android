@@ -176,8 +176,9 @@ with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as arch
     for path in sorted(vita.rglob("*.h")):
         archive.write(path, pathlib.PurePosixPath("vitarecomp") / path.relative_to(vita))
     for path in sorted(android_include.rglob("*")):
-        if path.is_file():
-            archive.write(path, pathlib.PurePosixPath("tcc/android-include") / path.relative_to(android_include))
+        relative = path.relative_to(android_include)
+        if path.is_file() and "aarch64-linux-android" not in relative.parts:
+            archive.write(path, pathlib.PurePosixPath("tcc/android-include") / relative)
     if android_target.is_dir():
         for path in sorted(android_target.rglob("*")):
             if path.is_file():

@@ -15,8 +15,8 @@ import java.util.zip.ZipInputStream;
 /** Installs the compiler and Vita runtime headers needed by the on-device C compiler. */
 final class VitaTccAssets {
     private static final String VERSION =
-            "tinycc-257aef9acafb23674d92ddef49299d394ce97740-vitarecomp-6ed4a5c59045706292c8ec03dfe5207ecc4033a4";
-    private static final long MAX_UNPACKED_BYTES = 32L * 1024L * 1024L;
+            "tinycc-257aef9acafb23674d92ddef49299d394ce97740-vitarecomp-6ed4a5c59045706292c8ec03dfe5207ecc4033a4-android-ndk-r28c";
+    private static final long MAX_UNPACKED_BYTES = 64L * 1024L * 1024L;
     private VitaTccAssets() {}
 
     static File install(Context context) throws IOException {
