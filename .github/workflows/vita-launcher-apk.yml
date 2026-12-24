@@ -1,0 +1,55 @@
+name: Vita P4G Android launcher APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/vita-launcher-apk.yml'
+      - 'android/build_apk.sh'
+      - 'android/res/**'
+      - 'games/p4g/AndroidManifest.xml'
+      - 'games/p4g/java/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vita-p4g-launcher-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-launcher:
+    name: Build original P4G launcher APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
+
+      - name: Build APK from the fork's original Android app
+        run: |
+          set -euo pipefail
+          LAUNCHER_ONLY=1 bash android/build_apk.sh --game p4g
+          apk='private/p4g/apk/p4g.apk'
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "package: name='io.github.p4grecomp'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "launchable-activity: name='io.github.p4grecomp.Launcher'"
+          unzip -l "$apk" | grep -q 'classes.dex'
+          echo "PASS: original P4G launcher packaged; no standalone NativeActivity shell."
+
+      - name: Upload installable launcher APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: p4g-vita-original-launcher-debug-apk
+          path: private/p4g/apk/p4g.apk
+          if-no-files-found: error
+          retention-days: 14
