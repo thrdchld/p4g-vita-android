@@ -66,7 +66,8 @@ int main(){
  bool found=false;
  for(int i=0;i<16&&!found;i++){
   r0=static_cast<uint32_t>(dirfd);r1=STAT;vita_hle_sceIoDread();
-  if(r0==0)break;assert(r0==1);
+  if(r0==0) break;
+  assert(r0==1);
   char name[256]={0};memcpy(name,vita_mem_ptr(STAT+0x58,256),256);
   if(strcmp(name,"hello.txt")==0)found=true;
  }
