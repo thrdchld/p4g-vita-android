@@ -20,6 +20,21 @@ final class VitaRecompSourceSplitter {
 
     private VitaRecompSourceSplitter() {}
 
+
+    static void ensureSplit(java.io.File moduleDir, int functionsPerFile) throws IOException {
+        Path root = moduleDir.toPath();
+        Path source = root.resolve("recomp_funcs.c");
+        Path dispatch = root.resolve("recomp_funcs_dispatch.c");
+        Path parts = root.resolve("recomp_funcs_parts");
+        if (Files.isRegularFile(source) && Files.isRegularFile(dispatch) &&
+                Files.isDirectory(parts) && dispatch.toFile().lastModified() >= source.toFile().lastModified()) {
+            try (Stream<Path> files = Files.list(parts)) {
+                if (files.anyMatch(path -> path.getFileName().toString().endsWith(".c"))) return;
+            }
+        }
+        split(moduleDir, functionsPerFile);
+    }
+
     static int split(java.io.File moduleDir, int functionsPerFile) throws IOException {
         if (functionsPerFile < 1) throw new IOException("functionsPerFile must be positive");
         Path root = moduleDir.toPath();

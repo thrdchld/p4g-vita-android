@@ -33,9 +33,14 @@ public class GameActivity extends NativeActivity {
         try {
             if (VitaGameInstaller.installed(this)) {
                 File gameRoot = VitaGameInstaller.gameDir(this);
-                File elf = new File(VitaGameInstaller.analysisDir(this), "latest/eboot.elf");
+                File analysis = VitaGameInstaller.analysisDir(this);
+                File moduleDir = new File(analysis, "latest");
+                File elf = new File(moduleDir, "eboot.elf");
                 if (!elf.isFile()) throw new java.io.IOException(
                         "Hasil analisis eboot.elf belum tersedia. Jalankan Analyze & recompile terlebih dahulu.");
+                VitaRecompSourceSplitter.ensureSplit(moduleDir, 1000);
+                File tccHeaders = VitaTccAssets.install(this);
+                Os.setenv("VITA_TCC_HEADERS", tccHeaders.getCanonicalPath(), true);
                 Os.setenv("VITA_GAME_ROOT", gameRoot.getCanonicalPath(), true);
                 Os.setenv("VITA_EBOOT_ELF", elf.getCanonicalPath(), true);
                 Os.setenv("NX_SHOW_FPS", "0", true);
