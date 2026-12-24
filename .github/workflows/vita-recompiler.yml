@@ -97,6 +97,52 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
             --output-on-failure --no-tests=error
 
+
+      - name: Build and smoke-test AArch64 in-process C compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/tinycc"
+          git -C "$RUNNER_TEMP/tinycc" remote add origin https://github.com/frida-forks/tinycc.git
+          git -C "$RUNNER_TEMP/tinycc" fetch --depth 1 origin 257aef9acafb23674d92ddef49299d394ce97740
+          git -C "$RUNNER_TEMP/tinycc" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/tinycc" rev-parse HEAD)" = 257aef9acafb23674d92ddef49299d394ce97740
+          python3 -m pip install --user meson ninja
+          export PATH="$HOME/.local/bin:$PATH"
+          meson setup "$RUNNER_TEMP/tcc-host-build" "$RUNNER_TEMP/tinycc" --buildtype=release -Ddefault_library=static
+          ninja -C "$RUNNER_TEMP/tcc-host-build"
+          cc -std=c11 -Wall -Wextra -Werror \
+            -I "$RUNNER_TEMP/tinycc" -I "$RUNNER_TEMP/tcc-host-build" \
+            tests/native/tcc_jit_smoke.c \
+            "$RUNNER_TEMP/tcc-host-build/libtcc.a" -ldl -lpthread -lm \
+            -o "$RUNNER_TEMP/tcc-jit-smoke"
+          "$RUNNER_TEMP/tcc-jit-smoke"
+          ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          host="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cat > "$RUNNER_TEMP/tcc-android.ini" <<EOF
+          [binaries]
+          c = '$host/aarch64-linux-android29-clang'
+          ar = '$host/llvm-ar'
+          strip = '$host/llvm-strip'
+          [host_machine]
+          system = 'android'
+          cpu_family = 'aarch64'
+          cpu = 'aarch64'
+          endian = 'little'
+          [properties]
+          sys_root = '$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot'
+          needs_exe_wrapper = true
+          [built-in options]
+          c_args = ['--target=aarch64-linux-android29']
+          c_link_args = ['--target=aarch64-linux-android29']
+          EOF
+          meson setup "$RUNNER_TEMP/tcc-android-build" "$RUNNER_TEMP/tinycc" \
+            --cross-file "$RUNNER_TEMP/tcc-android.ini" --buildtype=release -Ddefault_library=static
+          ninja -C "$RUNNER_TEMP/tcc-android-build"
+          find "$RUNNER_TEMP/tcc-android-build" -name 'libtcc.a' -print -quit | grep -q .
+          find "$RUNNER_TEMP/tcc-android-build" -name '*.a' -print -quit | xargs -r "$host/llvm-ar" t | grep -q 'arm64-gen'
+          echo "PASS: TinyCC JIT executes on CI host and its AArch64 compiler library builds for Android."
+
       - name: Test strict Vita ELF preflight on host
         run: |
           set -euo pipefail
