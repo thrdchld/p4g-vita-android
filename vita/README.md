@@ -49,28 +49,78 @@ The first runtime stop is diagnostic evidence for the next compatibility work. O
 CI builds a synthetic-only APK. It embeds an original Thumb function, runs it,
 and checks the result. It never contains game data or generated P4G code.
 
-## Collecting a device test log
+## Test the CI smoke-test APK
 
-Install the APK, place your own already-decrypted module at the app-private
-path `files/vita/eboot.elf`, and launch the app. Capture diagnostics from a
-computer with Android platform-tools:
+The GitHub Actions artifact is **synthetic-only**. Install and launch it without
+game files. It verifies Android package loading and contains an original
+synthetic Thumb function, not P4G:
 
 ```sh
+adb install vita-android-host.apk
+adb logcat -c
+adb shell monkey -p org.thrdchld.vitaandroidhost 1
+adb logcat -d -v threadtime -s VitaAndroidHost:I
+```
+
+Expected diagnostic: `PASS: generated Vita function executed through guest
+dispatch (r0=42).` The log also states that local game loading is disabled in
+this synthetic-only build.
+
+## Build an APK for a local game module
+
+A real module test requires generated C from the **same** local decrypted ELF
+that will be loaded on the device. Keep both the ELF and generated output
+outside this Git repository.
+
+First prepare the module:
+
+```sh
+python3 vita/tools/prepare_module.py \
+  --tool /path/to/vitarecomp-build/tools/armrecomp/armrecomp \
+  --elf /path/to/your/decrypted/eboot.elf \
+  --out /path/to/local/p4g-recompiled \
+  --nid-db /path/to/local/vita-headers/db/360
+```
+
+Then build the Android host without `VITA_ENABLE_SYNTHETIC_SMOKE`:
+
+```sh
+cmake -S vita -B build-vita-android \
+  -DCMAKE_TOOLCHAIN_FILE=/path/to/android-ndk/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+  -DVITARECOMP_SOURCE_DIR=/path/to/vitarecomp \
+  -DVITA_RECOMP_MODULE_DIR=/path/to/local/p4g-recompiled \
+  -DCMAKE_BUILD_TYPE=Release
+cmake --build build-vita-android --target vita_android_host
+bash vita/android/build_apk.sh \
+  build-vita-android/libvita_android_host.so \
+  p4g-vita-android-debug.apk
+```
+
+Install that locally built APK and copy the matching ELF to app-specific
+external storage:
+
+```sh
+adb install -r p4g-vita-android-debug.apk
+adb shell mkdir -p /sdcard/Android/data/org.thrdchld.vitaandroidhost/files/vita
+adb push /path/to/your/decrypted/eboot.elf /sdcard/Android/data/org.thrdchld.vitaandroidhost/files/vita/eboot.elf
 adb logcat -c
 adb shell am force-stop org.thrdchld.vitaandroidhost
 adb shell monkey -p org.thrdchld.vitaandroidhost 1
-adb logcat -d -v threadtime -s VitaAndroidHost:E VitaAndroidHost:F
+adb logcat -d -v threadtime -s VitaAndroidHost:I
 ```
 
-For a complete report including startup information:
+If the device denies writing to `Android/data`, use an Android file manager's
+app-specific storage view. The host also checks its internal app directory as
+a fallback.
 
-```sh
-adb logcat -d -v threadtime | grep -E 'VitaAndroidHost|AndroidRuntime|DEBUG'
-```
+## Interpreting the first runtime blocker
 
-Interpret the first `RUNTIME_TRAP` line as the primary blocker:
+Look for the first `RUNTIME_TRAP` line:
 - `UNIMPLEMENTED_FIRMWARE_IMPORT`: implement or correctly bind the named Vita firmware function/NID.
 - `UNRESOLVED_INDIRECT_CALL`: discover/recompile the missing guest function or resolve a function pointer/relocation.
 - `UNIMPLEMENTED_INSTRUCTION`: add correct ARM/Thumb instruction translation.
 
-Do not use later crash lines as independent bugs until the first blocker is fixed.
+Also retain the preceding startup lines. They show whether the ELF was found,
+validated, mapped, and whether `module_start` was entered. Do not treat later
+crash lines as independent bugs until the first blocker is fixed.

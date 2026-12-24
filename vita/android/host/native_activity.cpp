@@ -198,5 +198,10 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Vita Android host shell loaded (arm64-v8a).");
     run_synthetic_recomp_smoke();
+#ifdef VITA_SYNTHETIC_SMOKE
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "SYNTHETIC_ONLY: local game ELF loading is intentionally disabled in this CI APK.");
+#else
     try_load_local_module(activity);
+#endif
 }
