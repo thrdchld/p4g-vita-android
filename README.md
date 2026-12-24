@@ -2,7 +2,7 @@
 
 This repository is an experimental effort to investigate a **native Android port of the PlayStation Vita version** of Persona 4 Golden, using static recompilation and GitHub Actions as the build machine.
 
-**It is not a playable Vita port yet.** The repository was forked from [nxdevxz/p4g-android](https://github.com/nxdevxz/p4g-android), which targets the Nintendo Switch release. The inherited Switch implementation remains in the tree as legacy/reference code; its AArch64 NCE and NVN runtime is not the Vita implementation.
+**It is not a playable Vita port yet.** The repository was forked from [nxdevxz/p4g-android](https://github.com/nxdevxz/p4g-android), which targets the Nintendo Switch release. The inherited Switch implementation remains as legacy/reference code; its AArch64 NCE and NVN runtime is not the Vita implementation.
 
 ## Architecture
 
@@ -21,15 +21,15 @@ The initial recompiler foundation uses the external [vitarecomp](https://github.
 
 ## Current status
 
-- [x] Repository fork created.
-- [x] Initial source and workflow audit completed.
 - [x] Pinned ARMv7/Thumb-2 recompiler build and upstream synthetic tests in GitHub Actions.
 - [x] Synthetic ARM/Thumb → C host execution and Android ARM64 cross-compilation test.
-- [x] Isolated Android ARM64 NativeActivity host library build.\n- [ ] Vita runtime, module loader, and HLE integration.
-- [ ] Persona 4 Golden Vita compatibility work.
-- [ ] Physical-device validation and APK packaging.
+- [x] Isolated Android ARM64 NativeActivity host library build.
+- [ ] Package a minimal APK and test it on a physical device.
+- [ ] Connect the Vita recompiler runtime, module loader, HLE, and GXM renderer.
+- [ ] Establish Persona 4 Golden Vita compatibility.
+- [ ] Physical-device gameplay validation.
 
-The CI workflow named **Vita ARMv7 recompiler foundation** builds the pinned toolkit, tests a synthetic Thumb-to-C conversion and host execution, cross-compiles the output for Android ARM64, and builds the isolated NativeActivity host library. It does not package an APK, prove device execution, or establish P4G compatibility.
+The **Vita ARMv7 recompiler foundation** workflow builds the pinned toolkit, tests a synthetic Thumb-to-C conversion and host execution, cross-compiles the output for Android ARM64, and builds the isolated NativeActivity host library. It does not package an APK, prove device execution, or establish P4G compatibility.
 
 ## Important boundaries
 
@@ -40,7 +40,9 @@ The CI workflow named **Vita ARMv7 recompiler foundation** builds the pinned too
 
 ## Development plan
 
-See [docs/VITA-ANDROID-ROADMAP.md](docs/VITA-ANDROID-ROADMAP.md) for the architecture, current limitations, and staged milestones.
+See [docs/VITA-ANDROID-ROADMAP.md](docs/VITA-ANDROID-ROADMAP.md) for architecture, limitations, and staged milestones.
+
+See [vita/README.md](vita/README.md) for the isolated Android host shell and its current limitations.
 
 ## License and attribution
 

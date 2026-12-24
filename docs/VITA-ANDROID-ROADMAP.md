@@ -4,15 +4,13 @@
 
 This repository began as a fork of [nxdevxz/p4g-android](https://github.com/nxdevxz/p4g-android), an Android port of the Nintendo Switch version of Persona 4 Golden.
 
-That code is **not** a Vita port. Its existing game runtime, generated-code assumptions and graphics path target Switch AArch64/NCE and NVN. They are retained in the repository as legacy/reference material; the Vita path must be developed separately rather than changing the old build's ABI and hoping it becomes compatible.
+That code is **not** a Vita port. Its existing game runtime, generated-code assumptions and graphics path target Switch AArch64/NCE and NVN. They remain as legacy/reference material; the Vita path is developed separately.
 
-There is currently no playable Vita build, no P4G Vita CPU recompiler integration, and no Android APK produced by the Vita workflow.
+There is no playable Vita build and no P4G Vita module loader, HLE implementation, or GXM renderer yet.
 
 ## Correct CPU architecture
 
-The Vita guest CPU is ARMv7-A / Thumb-2. That describes the instructions in the game executable, not the CPU architecture that the Android app must target.
-
-The intended pipeline is:
+The Vita guest CPU is ARMv7-A / Thumb-2. That describes instructions in the game executable, not the CPU architecture that the Android app must target.
 
 ```
 Vita ARMv7-A / Thumb-2 executable
@@ -30,64 +28,75 @@ Vita ARMv7-A / Thumb-2 executable
        Android ARM64 app
 ```
 
-The Android host target should be `arm64-v8a` for modern 64-bit Android devices. Do not select `armeabi-v7a` merely because the Vita guest is ARMv7. The recompiler translates guest instructions; the NDK compiles the translated C for the host.
+The Android host target is `arm64-v8a`. Do not select `armeabi-v7a` merely because the Vita guest is ARMv7.
 
 ## Recompiler foundation
 
-The first integration uses [sp00nznet/vitarecomp](https://github.com/sp00nznet/vitarecomp) as an external, pinned build dependency. It is not copied into this repository.
+The first integration uses [sp00nznet/vitarecomp](https://github.com/sp00nznet/vitarecomp) as an external, pinned build dependency.
 
 Pinned revision: `6ed4a5c59045706292c8ec03dfe5207ecc4033a4`.
 
-The `Vita ARMv7 recompiler foundation` GitHub Actions workflow:
+The `Vita ARMv7 recompiler foundation` workflow:
 
-1. Checks out this repository.
-2. Fetches the exact pinned `vitarecomp` revision.
-3. Configures and builds its CMake runtime and `armrecomp` executable.
-4. Runs its synthetic container, decoder, and runtime test suite with CTest.
-5. Verifies that the recompiler executable was produced.\n6. Generates a synthetic Vita ELF containing a tiny Thumb function, runs `armrecomp emit`, compiles and executes the generated C on the host, then cross-compiles it with the Android NDK for `arm64-v8a`.
+1. Fetches and builds the pinned recompiler.
+2. Runs the upstream synthetic parser, decoder, and runtime tests.
+3. Creates a synthetic Vita ELF with a small Thumb function.
+4. Converts that function to C, compiles it, and executes it on the CI host to verify `r0 = 42`.
+5. Cross-compiles the generated code and runtime for Android `arm64-v8a`.
+6. Builds the separate Vita NativeActivity host shared library and checks its AArch64 architecture and exported entry point.
 
-The upstream test suite uses synthetic fixtures. This keeps game dumps, encrypted executables, keys, and proprietary game assets out of GitHub Actions.
+These tests use original synthetic data only. They do not prove P4G retail executable compatibility, full instruction coverage, APK packaging, or device execution.
 
-A successful workflow now also proves that the generated synthetic function executes correctly on the CI host, that the recompiler output cross-compiles for Android ARM64, and that the separate NativeActivity host library builds with the expected Android entry point. It does **not** prove that an APK is packaged, that the library runs on a device, that Persona 4 Golden's retail executable can be recompiled, or that the game can boot.
+## Architecture boundary
+
+- Root `CMakeLists.txt`, `runtime/`, and `games/p4g/` are inherited Switch-port architecture. Do not mix Vita code into those targets.
+- `vita/` is the isolated Vita Android path.
+- The current `vita_android_host` target is only a NativeActivity lifecycle shell. It logs lifecycle, window, and input-queue events.
+- The host does not load Vita modules, link recompiled game code, implement HLE, or render graphics.
+- Switch NVN/Vulkan code is not a substitute for Vita GXM. Any future reuse must be justified API-by-API and checked against licenses.
 
 ## Important limitations
 
-- The upstream recompiler is still an evolving toolkit. Its README reports remaining runtime/HLE work and incomplete instruction translation.
-- The upstream project explicitly does not decrypt retail NoNpDrm executables or derive keys. This project will not add key extraction or decryption bypasses.
-- The Vita3K-derived GXP/SPIR-V experiment in the inherited Switch project is a shader experiment, not a Vita CPU recompiler. It is not treated as proof of CPU compatibility.
-- Vita graphics and system APIs still need a game-specific host/runtime: kernel services, imports/NIDs, GXM rendering, input, audio, filesystem, and lifecycle.
-- Existing Switch NVN/Vulkan code is not a substitute for Vita GXM support. Any reuse must be justified API-by-API and checked against the relevant licenses.
+- The upstream recompiler is evolving; decoder coverage and runtime/HLE support are incomplete.
+- The upstream project does not decrypt retail NoNpDrm executables or derive keys. This project will not add key extraction or decryption bypasses.
+- Vita3K-derived GXP/SPIR-V experiments inherited from the Switch project are shader experiments, not CPU recompilation.
 
 ## Milestones
 
-### 0. Separate the Vita path from the inherited Switch port
-- Keep the existing Switch implementation intact as legacy/reference code.
-- Put Vita-specific code and Android host integration in clearly separated directories.
-- Keep generated game code, dumps, keys, and local build output outside version control.
+### 0. Separate Vita from Switch
+- [x] Keep the inherited Switch implementation intact as reference.
+- [x] Create a separate `vita/` source/build boundary.
+- [x] Keep generated game code, dumps, keys, and local build output out of version control.
 
 ### 1. Recompiler CI foundation
-- Build the pinned upstream runtime and ARM recompiler on GitHub Actions.
-- Run the upstream synthetic tests on every relevant change.
-- Keep this stage independent of any P4G game files.
+- [x] Build the pinned upstream runtime and ARM recompiler.
+- [x] Run upstream synthetic tests in CI.
+- [x] Keep CI independent of P4G files.
 
-### 2. End-to-end synthetic recompilation proof
-- Add a small, original ARM/Thumb fixture with known expected behavior.
-- Recompile it to generated C, compile that C for Android ARM64, and compare its result with a reference execution.
-- Upload only the synthetic test artifact/logs, never game-derived material.
+### 2. Synthetic recompilation proof
+- [x] Generate an original synthetic Thumb function.
+- [x] Recompile it to C and verify its behavior on the CI host.
+- [x] Cross-compile the generated C/runtime for Android ARM64.
+- [ ] Execute the Android binary on a physical device or emulator.
 
 ### 3. Vita Android host
-- Create an Android NDK application target for `arm64-v8a`.
-- Link the recompiled code to the Vita runtime.
-- Add a minimal host lifecycle and controlled HLE stubs before attempting game-specific services.
+- [x] Create an isolated Android NDK NativeActivity host target for `arm64-v8a`.
+- [x] Register basic lifecycle, window, and input-queue callbacks.
+- [ ] Package a minimal APK and verify callbacks on a physical device.
+- [ ] Connect the recompiler's generated code and runtime.
+- [ ] Implement Vita module loading and controlled HLE services.
 
 ### 4. Persona 4 Golden compatibility
-- Establish the exact Vita executable/module layout and supported revision using legally obtained local files.
-- Measure decoder coverage and unresolved imports before estimating compatibility.
-- Implement the required HLE and GXM functionality incrementally, with reproducible tests.
+- [ ] Establish the supported Vita executable/module layout using legally obtained local files.
+- [ ] Measure instruction translation coverage and unresolved imports.
+- [ ] Implement required kernel/HLE services incrementally.
+- [ ] Implement the Vita GXM graphics path.
+- [ ] Add audio, input, filesystem, and lifecycle compatibility tests.
 
 ### 5. Device validation and packaging
-- Build and package an APK through GitHub Actions.
-- Test on physical Android hardware; a successful CI build is not a substitute for GPU, audio, input, performance, and gameplay validation.
+- [ ] Build and package an APK through CI.
+- [ ] Test on physical Android hardware.
+- [ ] Validate GPU, audio, input, performance, and gameplay separately.
 
 ## Data and repository hygiene
 
