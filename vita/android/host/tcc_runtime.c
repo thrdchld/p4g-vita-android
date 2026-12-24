@@ -18,6 +18,7 @@
 static TCCState *g_module_state;
 static char g_tcc_error[512];
 static void *g_host_handle;
+static int g_host_lookup_initialized;
 static void *g_libc_handle;
 static void *g_libm_handle;
 
@@ -200,7 +201,7 @@ static int configure_compiler(TCCState *state, const char *tcc_root,
     if (n <= 0 || (size_t)n >= sizeof(tcc_include)) return -1;
     tcc_set_error_func(state, NULL, tcc_log_error);
     tcc_set_lib_path(state, tcc_root);
-    if (tcc_set_options(state, "-nostdlib -fPIC") != 0) return -3;
+    if (tcc_set_options(state, "-nostdlib -nostdinc -fPIC") != 0) return -3;
     if (tcc_add_sysinclude_path(state, tcc_include) != 0) return -4;
     char android_include[PATH_MAX], android_target_include[PATH_MAX];
     n = snprintf(android_include, sizeof(android_include), "%s/android-include", tcc_root);
@@ -228,7 +229,8 @@ static int compile_object(const char *source, const char *object,
 
 static void *resolve_host_symbol(void *opaque, const char *name) {
     (void)opaque;
-    if (!g_host_handle) {
+    if (!g_host_lookup_initialized) {
+        g_host_lookup_initialized = 1;
         Dl_info info;
         if (dladdr((void *)&g_module_state, &info) != 0 &&
             info.dli_fname && info.dli_fname[0]) {
