@@ -255,9 +255,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$RUNNER_TEMP/tcc-module-runtime-smoke" --module \\
-            "$RUNNER_TEMP/tcc-host-root" \\
-            "$RUNNER_TEMP/vitarecomp/include" \\
+          "$RUNNER_TEMP/tcc-module-runtime-smoke" --module \
+            "$RUNNER_TEMP/tcc-host-root" \
+            "$RUNNER_TEMP/vitarecomp/include" \
             "$RUNNER_TEMP/synthetic-module"
 
       - name: Build Android host with generated module and dispatch
