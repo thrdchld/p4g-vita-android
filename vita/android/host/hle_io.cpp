@@ -95,9 +95,10 @@ extern "C" void vita_hle_sceIoOpen(void) {
         (flags&(SCE_O_CREAT|SCE_O_TRUNC|SCE_O_APPEND));
     fs::path path;if(!resolve(guest,write,&path)){fail(errno);return;}
     int host_flags=O_CLOEXEC;
-    if(access==SCE_O_WRONLY)host_flags|=O_WRONLY;
+    if(access==SCE_O_RDONLY)host_flags|=O_RDONLY;
+    else if(access==SCE_O_WRONLY)host_flags|=O_WRONLY;
     else if(access==SCE_O_RDWR)host_flags|=O_RDWR;
-    else host_flags|=O_RDONLY;
+    else {fail(EINVAL);return;}
     if(flags&SCE_O_APPEND)host_flags|=O_APPEND;
     if(flags&SCE_O_CREAT)host_flags|=O_CREAT;
     if(flags&SCE_O_TRUNC)host_flags|=O_TRUNC;
