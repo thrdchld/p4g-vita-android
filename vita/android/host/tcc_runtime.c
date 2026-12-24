@@ -131,7 +131,8 @@ static void *resolve_host_symbol(void *opaque, const char *name);
  * linked too. Keep a fallback only when the Android host has no implementation;
  * otherwise the host HLE symbol must win without a duplicate definition. */
 static int filter_imports(const char *directory, const char *filtered,
-                          int *fallback_count, int *host_count) {
+                          const char *report_path, int *fallback_count,
+                          int *host_count) {
     DIR *dir = opendir(directory);
     if (!dir) return -1;
     FILE *out = fopen(filtered, "w");
@@ -169,9 +170,13 @@ static int filter_imports(const char *directory, const char *filtered,
             break;
         }
         if (resolve_host_symbol(NULL, symbol)) {
+            if (fprintf(report, "%s\\t%s\\tIMPLEMENTED_HOST\\n",
+                        symbol, entry->d_name) < 0) { result = -11; break; }
             implemented++;
             continue;
         }
+        if (fprintf(report, "%s\\t%s\\tFALLBACK_TRAP\\n",
+                    symbol, entry->d_name) < 0) { result = -11; break; }
         in = fopen(path, "r");
         if (!in) { result = -7; break; }
         char buffer[8192];
@@ -186,11 +191,12 @@ static int filter_imports(const char *directory, const char *filtered,
     }
     closedir(dir);
     if (fclose(out) != 0 && result == 0) result = -10;
+    if (fclose(report) != 0 && result == 0) result = -12;
     if (fallback_count) *fallback_count = fallbacks;
     if (host_count) *host_count = implemented;
     __android_log_print(result == 0 ? ANDROID_LOG_INFO : ANDROID_LOG_ERROR,
-        TCC_TAG, "TCC_IMPORT_STUBS fallback=%d host_implemented=%d result=%d",
-        fallbacks, implemented, result);
+        TCC_TAG, "TCC_IMPORT_STUBS fallback=%d host_implemented=%d result=%d report=%s",
+        fallbacks, implemented, result, report_path);
     return result;
 }
 
@@ -350,17 +356,20 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         return -15;
     }
 
-    char filtered_imports[PATH_MAX];
+    char filtered_imports[PATH_MAX], import_report[PATH_MAX];
     n1 = snprintf(filtered_imports, sizeof(filtered_imports),
                   "%s/imports.filtered.c", directory);
-    if (n1 <= 0 || (size_t)n1 >= sizeof(filtered_imports)) {
+    int n_report = snprintf(import_report, sizeof(import_report),
+                            "%s/vita_hle_coverage.tsv", module_dir);
+    if (n1 <= 0 || (size_t)n1 >= sizeof(filtered_imports) ||
+        n_report <= 0 || (size_t)n_report >= sizeof(import_report)) {
         snprintf(error, error_capacity, "Import filter path is too long.");
         for (int i=0;i<source_count;i++) free(sources[i]);
         rmdir(directory);
         return -16;
     }
     int fallback_imports = 0, host_imports = 0;
-    if (filter_imports(imports_dir, filtered_imports,
+    if (filter_imports(imports_dir, filtered_imports, import_report,
                        &fallback_imports, &host_imports) != 0) {
         snprintf(error, error_capacity, "Could not prepare generated Vita import stubs.");
         for (int i=0;i<source_count;i++) free(sources[i]);
