@@ -208,7 +208,7 @@ final class DiagnosticLogs {
             try {
                 logcat = new ProcessBuilder("/system/bin/logcat", "-b", "main", "-b", "crash",
                         "-v", "threadtime", "-t", Integer.toString(MAX_LINES),
-                        "--uid=" + Process.myUid(), "p4g:V", "P4G-Launch:V", "P4G-Saves:V", "VitaAndroidHost:V", "VitaRecomp:V", "VitaAndroidHost:V", "VitaRecomp:V",
+                        "--uid=" + Process.myUid(), "p4g:V", "P4G-Launch:V", "P4G-Saves:V", "VitaAndroidHost:V", "VitaRecomp:V", "P4GTinyCC:V",
                         "AndroidRuntime:E", "libc:F", "*:S")
                         .redirectErrorStream(true).redirectOutput(snapshot).start();
             } catch (IOException e) {
