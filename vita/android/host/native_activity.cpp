@@ -7,7 +7,10 @@ extern "C" {
 #include "vitarecomp/recomp_rt.h"
 #include "vitarecomp/loader.h"
 #include "vitarecomp/mem.h"
-void vita_func_81000080(void);
+void vita_register_functions(void);
+#ifdef VITA_RECOMP_MODULE
+#include "vita_module_config.h"
+#endif
 void vita_register_functions(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
@@ -30,10 +33,10 @@ void run_synthetic_recomp_smoke() {
     vita_dispatch(0, 0x81000080u);
     if (r0 == 42) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
-            "PASS: recompiled Vita Thumb function executed in Android host (r0=42).");
+            "PASS: generated Vita function executed through guest dispatch (r0=42).");
     } else {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "FAIL: recompiled Vita Thumb function returned r0=%u, expected 42.", r0);
+            "FAIL: generated Vita function returned r0=%u, expected 42.", r0);
     }
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,

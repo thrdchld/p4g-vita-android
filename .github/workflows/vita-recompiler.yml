@@ -92,17 +92,27 @@ jobs:
             "$tool" "$RUNNER_TEMP/vitarecomp" "$RUNNER_TEMP/synthetic-emit" "$clang"
           test -s "$RUNNER_TEMP/synthetic-emit/synthetic-recomp.c"
 
-      - name: Build Android host with generated guest function
+      - name: Prepare synthetic module for Android integration
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$(find "$RUNNER_TEMP/vitarecomp-build" -type f -name armrecomp -perm -u+x -print -quit)"
+          python3 vita/tools/prepare_module.py \
+            --tool "$tool" \
+            --elf "$RUNNER_TEMP/synthetic-emit/synthetic-vita-module.elf" \
+            --out "$RUNNER_TEMP/synthetic-module"
+
+      - name: Build Android host with generated module and dispatch
         shell: bash
         run: |
           set -euo pipefail
           ndk="$ANDROID_HOME/ndk/28.2.13676358"
-          generated="$RUNNER_TEMP/synthetic-emit/synthetic-recomp.c"
           cmake -S vita -B "$RUNNER_TEMP/vita-android-host" \
             -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
             -DVITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
-            -DVITA_SYNTHETIC_RECOMP_SOURCE="$generated" \
+            -DVITA_RECOMP_MODULE_DIR="$RUNNER_TEMP/synthetic-module" \
+            -DVITA_ENABLE_SYNTHETIC_SMOKE=ON \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build "$RUNNER_TEMP/vita-android-host" --target vita_android_host --parallel 2
           so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"

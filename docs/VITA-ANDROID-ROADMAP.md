@@ -85,9 +85,11 @@ CI tests ELF mapping and the generated function with original synthetic fixtures
 - [x] Package and verify a signed NativeActivity APK in CI.
 - [x] Link the pinned Vita runtime into the Android host.
 - [x] Map a synthetic or locally supplied ARM ELF PT_LOAD segments into guest memory.
-- [x] Embed and invoke a generated synthetic Thumb function in the Android host.
+- [x] Embed and invoke a generated synthetic Thumb function through the guest dispatch table in the Android host.
 - [ ] Install the APK and verify the synthetic execution log on a physical device.
-- [ ] Implement Vita module entry-point startup and controlled HLE services.
+- [x] Prepare a local decrypted ELF into generated module C, import stubs, and module_start metadata.
+- [x] Link generated module code and import stubs into the Android host; register and dispatch module_start.
+- [ ] Implement relocation handling for supported module types and controlled HLE services.
 
 ### 4. Persona 4 Golden compatibility
 - [ ] Establish the supported Vita executable/module layout using legally obtained local files.
