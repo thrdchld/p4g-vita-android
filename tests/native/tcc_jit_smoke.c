@@ -6,6 +6,9 @@ int main(void) {
     TCCState *state = tcc_new();
     assert(state != NULL);
     tcc_set_error_func(state, NULL, NULL);
+    /* The smoke function is self-contained; do not ask TCC to find a host libc
+       or libtcc1.a when proving in-memory relocation and execution. */
+    assert(tcc_set_options(state, "-nostdlib") == 0);
     assert(tcc_set_output_type(state, TCC_OUTPUT_MEMORY) == 0);
     assert(tcc_compile_string(state,
         "int p4g_jit_probe(int value) { return value * 2 + 1; }") == 0);
