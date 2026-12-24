@@ -133,8 +133,9 @@ extern "C" void vita_hle_thread_leave_main(void) {
     finishThread(&g_mainThread,static_cast<int>(r0));g_currentThread=nullptr;pthread_mutex_unlock(&g_guestExecutionMutex);
 }
 extern "C" void vita_hle_sceKernelCreateThreadForUser(void) {
-    uint32_t opt=r3,stackSize=opt?vita_read32(opt+4u):DEFAULT_STACK_SIZE;
-    r0=createThread(r1,static_cast<int>(r2),stackSize);
+    // The Vita ABI places stackSize in r3; attr, affinity and option follow
+    // on the guest stack, just like sceKernelCreateThread.
+    r0=createThread(r1,static_cast<int>(r2),r3);
 }
 extern "C" void vita_hle_sceKernelCreateThread(void) { r0=createThread(r1,static_cast<int>(r2),r3); }
 extern "C" void vita_hle_sceKernelStartThread(void) {
@@ -195,10 +196,9 @@ extern "C" void vita_hle_sceKernelGetProcessId(void){r0=1;}
 extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
     vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main();
-    const uint32_t opt=0x81000040u,status=0x81000060u;
-    vita_write32(opt,0x18u);vita_write32(opt+4u,0x1000u);vita_write32(opt+8u,0);
-    vita_write32(opt+12u,0);vita_write32(opt+16u,0);vita_write32(opt+20u,0);vita_write32(status,0);
-    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=opt;vita_hle_sceKernelCreateThreadForUser();
+    const uint32_t status=0x81000060u;
+    vita_write32(status,0);
+    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=0x1000u;vita_hle_sceKernelCreateThreadForUser();
     uint32_t id=r0;if(id<0x100u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
     r0=id;r1=0;r2=0;vita_hle_sceKernelStartThread();
     if(r0!=0){vita_hle_thread_leave_main();vita_mem_free();return -1;}
