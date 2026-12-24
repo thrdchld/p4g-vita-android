@@ -95,6 +95,16 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
             --output-on-failure --no-tests=error
 
+      - name: Test cooperative Vita thread HLE on host
+        shell: bash
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -Wall -Wextra -pthread \
+            -I tests/stubs -I "$RUNNER_TEMP/vitarecomp/include" \
+            vita/android/host/hle_thread.cpp tests/native/vita_thread_hle_test.cpp \
+            -o "$RUNNER_TEMP/vita-thread-hle-test"
+          "$RUNNER_TEMP/vita-thread-hle-test"
+
       - name: Test app-side batch analysis of all Vita modules
         run: python3 tests/test_vita_batch_analyzer.py
 

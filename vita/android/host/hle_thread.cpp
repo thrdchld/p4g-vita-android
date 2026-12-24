@@ -4,11 +4,13 @@
 #include <errno.h>
 #include <stdint.h>
 #include <string.h>
+extern "C" {
 #include "vitarecomp/cpu.h"
 #include "vitarecomp/vfp.h"
 #include "vitarecomp/mem.h"
 #include "vitarecomp/dispatch.h"
 #include "vitarecomp/hle.h"
+}
 
 #define HLE_TAG "VitaThreadHLE"
 #define HLE_ERROR ((uint32_t)-1)
