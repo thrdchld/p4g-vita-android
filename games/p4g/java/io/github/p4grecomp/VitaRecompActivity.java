@@ -63,8 +63,14 @@ public class VitaRecompActivity extends Activity {
             update(2,"Menyiapkan analisis modul","Executable utama dianalisis lebih dahulu, kemudian seluruh modul ELF dan .suprx yang terdeteksi.");
             stage="Analisis batch seluruh modul";
             VitaGameInstaller.Result inventory=VitaGameInstaller.readInstalled(this);
+            File nidDb = VitaNidDatabase.ensure(this);
+            if (nidDb == null) {
+                VitaGameInstaller.log(this,"WARN","Vita NID database unavailable; imports will retain numeric NIDs.");
+            } else {
+                VitaGameInstaller.log(this,"INFO","Vita NID database ready: "+nidDb.getAbsolutePath());
+            }
             VitaBatchAnalyzer.Result result=VitaBatchAnalyzer.run(
-                VitaGameInstaller.gameDir(this),output,log,inventory,input,
+                VitaGameInstaller.gameDir(this),output,log,inventory,input,nidDb,
                 (moduleLog,args)->command(moduleLog,args),
                 (pct,name,detail)->update(pct,name,detail)
             );

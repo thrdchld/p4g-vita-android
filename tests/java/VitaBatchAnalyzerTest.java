@@ -7,6 +7,7 @@ public final class VitaBatchAnalyzerTest {
     public static void main(String[] args) throws Exception {
         File root=new File(args[0]); File out=new File(args[1]); root.mkdirs(); out.mkdirs();
         File main=new File(root,"eboot.bin"); write(main,"SELF");
+        File nidDb=new File(out,"nid-db"); nidDb.mkdirs();
         File plugin=new File(root,"sce_module/test.suprx"); write(plugin,"SELF");
         File encrypted=new File(root,"sce_module/encrypted.suprx"); write(encrypted,"SELF");
         File plain=new File(root,"sce_module/plain.elf"); writeSyntheticElf(plain);
@@ -16,8 +17,12 @@ public final class VitaBatchAnalyzerTest {
         inventory.modules.add("sce_module/plain.elf");
         List<String> commands=new ArrayList<>();
         VitaBatchAnalyzer.Result result=VitaBatchAnalyzer.run(root,out,new File(out,"latest.log"),
-            inventory,main,(log,a)->{
+            inventory,main,nidDb,(log,a)->{
                 String cmd=a[0];
+                if (cmd.equals("funcs") && (a.length != 3 || !a[2].equals(nidDb.getAbsolutePath())))
+                    throw new AssertionError("funcs did not receive the NID database");
+                if (cmd.equals("emit") && (a.length != 5 || !a[4].equals(nidDb.getAbsolutePath())))
+                    throw new AssertionError("emit did not receive the NID database");
                 if(cmd.equals("info")) {
                     String kind=new File(a[1]).getName().contains("encrypted")
                         ? "SELF (SCE) with encrypted segments"

@@ -40,7 +40,7 @@ final class VitaBatchAnalyzer {
     }
 
     static Result run(File gameRoot, File outputRoot, File masterLog,
-                      VitaGameInstaller.Result inventory, File mainExecutable,
+                      VitaGameInstaller.Result inventory, File mainExecutable, File nidDbDir,
                       CommandRunner runner, Progress progress) throws Exception {
         Result result = new Result();
         String rootPath = gameRoot.getCanonicalPath() + File.separator;
@@ -109,9 +109,12 @@ final class VitaBatchAnalyzer {
                     String elfPath = elf.getCanonicalPath();
                     if (elf != candidate.file && !elfPath.startsWith(outputRoot.getCanonicalPath()+File.separator))
                         throw new IOException("Path ELF modul keluar dari folder output.");
+                    String[] funcsCommand = nidDbDir != null && nidDbDir.isDirectory()
+                        ? new String[] {"funcs", elf.getAbsolutePath(), nidDbDir.getAbsolutePath()}
+                        : new String[] {"funcs", elf.getAbsolutePath()};
                     String[][] stages = {
                         {"cover", elf.getAbsolutePath()},
-                        {"funcs", elf.getAbsolutePath()},
+                        funcsCommand,
                         {"discover", elf.getAbsolutePath()}
                     };
                     for (String[] command : stages) {
@@ -121,7 +124,13 @@ final class VitaBatchAnalyzer {
                     }
                     File generated = new File(moduleOut, "recomp_funcs.c");
                     progress(progress, -2, label, "Menerjemahkan fungsi ke source C.");
-                    rc = runner.run(moduleLog, "emit", elf.getAbsolutePath(), generated.getAbsolutePath(), "0");
+                    if (nidDbDir != null && nidDbDir.isDirectory()) {
+                        rc = runner.run(moduleLog, "emit", elf.getAbsolutePath(),
+                            generated.getAbsolutePath(), "0", nidDbDir.getAbsolutePath());
+                    } else {
+                        rc = runner.run(moduleLog, "emit", elf.getAbsolutePath(),
+                            generated.getAbsolutePath(), "0");
+                    }
                     if (rc != 0 || !generated.isFile() || generated.length() == 0)
                         throw new IOException("emit gagal atau source C kosong, exit=" + rc);
                     VitaModuleConfig.write(elf, moduleOut);
