@@ -20,8 +20,8 @@ public final class VitaBatchAnalyzerTest {
                 String cmd=a[0];
                 if(cmd.equals("info")) {
                     String kind=new File(a[1]).getName().contains("encrypted")
-                        ? "SELF with encrypted segments"
-                        : new File(a[1]).getName().endsWith(".elf") ? "ELF32" : "SELF with no encrypted segments";
+                        ? "SELF (SCE) with encrypted segments"
+                        : new File(a[1]).getName().endsWith(".elf") ? "ELF32" : "SELF (SCE) with no encrypted segments";
                     try(FileWriter w=new FileWriter(log,true)){w.write(kind+"\n");}
                 } else if(cmd.equals("extract")) {
                     writeSyntheticElf(new File(a[2]));
