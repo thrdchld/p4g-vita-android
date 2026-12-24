@@ -13,6 +13,9 @@ extern "C" {
 #include "vitarecomp/mem.h"
 #include "vitarecomp/hle.h"
 void vita_register_functions(void);
+#ifdef VITA_HAS_TCC
+int vita_tcc_android_smoke(void);
+#endif
 void vita_hle_thread_enter_main(uint32_t stackBase, uint32_t stackSize, uint32_t entry);
 void vita_hle_thread_leave_main(void);
 void vita_hle_sysmem_reset(void);
@@ -508,6 +511,12 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
                         "Vita Android host shell loaded (arm64-v8a).");
     log_device_profile();
     log_vulkan_profile();
+#ifdef VITA_HAS_TCC
+    (void)vita_tcc_android_smoke();
+#else
+    __android_log_print(ANDROID_LOG_WARN, kTag,
+        "TINYCC_UNAVAILABLE: APK was built without the in-process ARM64 compiler.");
+#endif
     run_synthetic_recomp_smoke();
 #ifdef VITA_SYNTHETIC_SMOKE
     __android_log_print(ANDROID_LOG_INFO, kTag,

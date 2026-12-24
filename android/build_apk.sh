@@ -76,12 +76,23 @@ if [ "$game" = "p4g" ]; then
         -o "$out/lib/arm64-v8a/libvita_recomp_cli.so" "$priv/vita-cli-build/libvita_recomp_cli.so"
 fi
 
+if [ "$game" = "p4g" ] && [ -n "${VITA_TCC_SOURCE_DIR:-}" ]; then
+    python3 -m pip install --user meson ninja
+    export PATH="$HOME/.local/bin:$PATH"
+    bash "$root/vita/tools/build_tinycc_android.sh" \
+        "$VITA_TCC_SOURCE_DIR" "$ndk" "$priv/tinycc-android-build" "$priv/tinycc-android"
+    export VITA_TCC_LIBRARY="$priv/tinycc-android/libtcc.a"
+    export VITA_TCC_INCLUDE_DIR="$priv/tinycc-android"
+fi
+
 if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
     : "${VITARECOMP_SOURCE_DIR:?VITARECOMP_SOURCE_DIR must point to the pinned vitarecomp checkout}"
     cmake -S "$root/vita" -B "$priv/vita-host-build" \
         -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
         -DVITARECOMP_SOURCE_DIR="$VITARECOMP_SOURCE_DIR" \
+        -DVITA_TCC_LIBRARY="${VITA_TCC_LIBRARY:-}" \
+        -DVITA_TCC_INCLUDE_DIR="${VITA_TCC_INCLUDE_DIR:-}" \
         -DCMAKE_BUILD_TYPE=Release
     cmake --build "$priv/vita-host-build" --target vita_android_host --parallel 2
     test -s "$priv/vita-host-build/libvita_android_host.so"
@@ -105,6 +116,8 @@ if [ "$vita_module" = 1 ]; then
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
         -DVITARECOMP_SOURCE_DIR="$VITARECOMP_SOURCE_DIR" \
         -DVITA_RECOMP_MODULE_DIR="$VITA_GAME_MODULE_DIR" \
+        -DVITA_TCC_LIBRARY="${VITA_TCC_LIBRARY:-}" \
+        -DVITA_TCC_INCLUDE_DIR="${VITA_TCC_INCLUDE_DIR:-}" \
         -DVITA_ENABLE_SYNTHETIC_SMOKE="${VITA_ENABLE_SYNTHETIC_SMOKE:-OFF}" \
         -DCMAKE_BUILD_TYPE=Release
     cmake --build "$priv/vita-game-build" --target vita_android_host --parallel 2

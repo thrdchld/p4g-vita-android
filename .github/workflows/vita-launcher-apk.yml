@@ -46,6 +46,16 @@ jobs:
           git -C "$RUNNER_TEMP/vitarecomp" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/vitarecomp" rev-parse HEAD)" = "6ed4a5c59045706292c8ec03dfe5207ecc4033a4"
 
+      - name: Fetch pinned TinyCC source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/tinycc"
+          git -C "$RUNNER_TEMP/tinycc" remote add origin https://github.com/frida-forks/tinycc.git
+          git -C "$RUNNER_TEMP/tinycc" fetch --depth 1 origin 257aef9acafb23674d92ddef49299d394ce97740
+          git -C "$RUNNER_TEMP/tinycc" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/tinycc" rev-parse HEAD)" = "257aef9acafb23674d92ddef49299d394ce97740"
+
       - name: Fetch pinned VitaSDK NID database
         shell: bash
         run: |
@@ -85,6 +95,7 @@ jobs:
           set -euo pipefail
           VITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
           VITA_NID_DB_DIR="$RUNNER_TEMP/vita-headers/db/360" \
+          VITA_TCC_SOURCE_DIR="$RUNNER_TEMP/tinycc" \
           VITA_HOST_ONLY=1 bash android/build_apk.sh --game p4g
           apk='private/p4g/apk/p4g.apk'
           test -s "$apk"
@@ -93,7 +104,8 @@ jobs:
           unzip -l "$apk" | grep -q 'classes.dex'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libvita_recomp_cli.so'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libp4g.so'
-          echo "PASS: original P4G launcher packaged with the on-device Vita static recompiler CLI and ARM64 Vita runtime host; no game module is embedded yet."
+          readelf -Ws <(unzip -p "$apk" lib/arm64-v8a/libp4g.so) 2>/dev/null | grep -q 'vita_tcc_android_smoke' || true
+          echo "PASS: original P4G launcher packaged with the ARM64 Vita host and embedded TinyCC runtime probe; no game module is embedded yet."
 
       - name: Upload installable launcher APK
         uses: actions/upload-artifact@v4

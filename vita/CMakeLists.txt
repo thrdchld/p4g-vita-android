@@ -23,6 +23,18 @@ set_target_properties(vitarecomp PROPERTIES SOURCES "${_vita_runtime_sources}")
 
 find_library(VITA_VULKAN_LIBRARY vulkan REQUIRED)
 
+set(VITA_TCC_LIBRARY "" CACHE FILEPATH "Optional ARM64 Android libtcc.a")
+set(VITA_TCC_INCLUDE_DIR "" CACHE PATH "Directory containing libtcc.h and generated config.h")
+if(VITA_TCC_LIBRARY OR VITA_TCC_INCLUDE_DIR)
+    if(NOT EXISTS "${VITA_TCC_LIBRARY}" OR
+       NOT EXISTS "${VITA_TCC_INCLUDE_DIR}/libtcc.h" OR
+       NOT EXISTS "${VITA_TCC_INCLUDE_DIR}/config.h")
+        message(FATAL_ERROR "VITA_TCC_LIBRARY and VITA_TCC_INCLUDE_DIR must point to the built TinyCC Android outputs.")
+    endif()
+    add_library(vita_tcc STATIC IMPORTED)
+    set_target_properties(vita_tcc PROPERTIES IMPORTED_LOCATION "${VITA_TCC_LIBRARY}")
+endif()
+
 add_library(vita_android_host SHARED
     android/host/native_activity.cpp
     android/host/elf_preflight.c
@@ -31,6 +43,12 @@ add_library(vita_android_host SHARED
     android/host/hle_sysmem.cpp
 )
 target_compile_features(vita_android_host PRIVATE cxx_std_17)
+
+if(TARGET vita_tcc)
+    target_sources(vita_android_host PRIVATE android/host/tcc_runtime.c)
+    target_include_directories(vita_android_host PRIVATE "${VITA_TCC_INCLUDE_DIR}")
+    target_compile_definitions(vita_android_host PRIVATE VITA_HAS_TCC=1)
+endif()
 target_compile_options(vita_android_host PRIVATE
     -Wall -Wextra -Wpedantic -fvisibility=hidden
 )
@@ -104,6 +122,9 @@ else()
     target_link_libraries(vita_android_host PRIVATE vitarecomp android log ${VITA_VULKAN_LIBRARY})
 endif()
 
+if(TARGET vita_tcc)
+    target_link_libraries(vita_android_host PRIVATE vita_tcc dl m)
+endif()
 
 # On-device static recompilation CLI. The upstream command-line entry point is
 # embedded behind JNI so no shell or executable-permission workaround is needed.
