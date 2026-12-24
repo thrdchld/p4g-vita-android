@@ -15,9 +15,17 @@ and must not be installed as the game launcher.
 - The APK bundles the MIT-licensed VitaSDK `db/360` NID map at pinned commit
   `c00157c2abd6dfa05c126e7f2f4efb29e8431ba6`. `funcs` and `emit` use it so
   known firmware imports receive names such as `vita_hle_memcpy`.
-- The runtime archive is linked before generated import defaults. Implemented
-  HLE functions therefore win; only still-unimplemented imports resolve to
-  named trap stubs.
+- The original launcher APK includes an ARM64 TinyCC compiler and a versioned
+  private bundle of TinyCC, Android NDK, and Vita runtime headers. It does not
+  include P4G-derived C code.
+- When Play is pressed, the app splits the existing generated C into bounded
+  1,000-function units, installs the compiler headers into app storage, and
+  compiles each unit to an ARM64 object on-device. TinyCC then links the
+  dispatch table and filtered import stubs in memory and retains the compiler
+  state while guest code executes.
+- Implemented HLE functions win during import resolution; only imports without
+  a host implementation retain named trap stubs. The runtime writes
+  `vita_hle_coverage.tsv` beside the analyzed module.
 - The host reserves the ELF segment span plus a 256 MiB guest heap and 8 MiB
   guest stack, initializes the SceLibc allocator and ARM stack pointer, runs
   the ELF's `.init_array` constructors, then enters `module_start`.
@@ -27,11 +35,17 @@ and must not be installed as the game launcher.
 - Initial SceThreadMgr HLE supports guest thread create/start/exit/wait, thread
   information queries, delays, mutexes, semaphores and event flags. Thread
   teardown destroys synchronization objects only after guest workers finish.
+- Initial SceIo HLE maps app0, ux0, savedata0, temp0 and cache0 and supports
+  file read/write/seek/stat, directory enumeration, directory creation/removal,
+  file rename/removal, and descriptor sync. These are compatibility
+  foundations, not a complete Vita filesystem implementation.
 - ELF mapping and `module_start` execute on a dedicated host worker, not the
   Android UI thread. Teardown retains guest memory while initialization or
   guest workers are still active, avoiding use-after-free.
 - The launcher enables **Play** only when the original package contains the
-  Vita host library and the analyzed `eboot.elf` is present.
+  Vita host library and the analyzed `eboot.elf`, generated C, module config,
+  and import stubs are present. Before starting the native activity, it
+  verifies/splits the generated source and installs the TinyCC header bundle.
 
 ## Existing analysis: resolve import names without repeating discovery
 
@@ -47,12 +61,32 @@ extracted `eboot.elf` when that header is missing. It adds `imports.tsv` by
 reading the existing import stubs, so the firmware API inventory can be reviewed
 without rerunning analysis or sharing the full C bundle.
 
-## Private build of the original launcher with the game module
+## Default on-device recompilation path
 
-The regular public launcher APK contains the importer and recompiler UI, but
-not P4G-derived C code. To build a private APK that includes a particular local
-analysis, export the generated source from the app and extract it outside this
-repository. The directory must contain:
+The normal workflow does not require exporting the generated C or building a
+new APK for every game-source update:
+
+1. Import the VPK and run the analysis once in the original launcher.
+2. The analysis output remains under
+   `Android/data/io.github.p4grecomp/files/vita/analysis/latest/`.
+3. Press **Play**. The app validates the module metadata, creates the bounded
+   source units, and installs the pinned compiler/header bundle if needed.
+4. The native worker maps `eboot.elf`, allocates guest memory, compiles the
+   generated C with ARM64 TinyCC, resolves implemented HLE functions, retains
+   fallback traps for missing imports, registers the dispatch table, and calls
+   `module_start`.
+5. If startup stops, use Diagnostic Logs to export the runtime logcat snapshot,
+   `latest.log`, generated sources, import coverage, and module manifests.
+   This export does not rerun VPK analysis and excludes original game binaries.
+
+The APK build itself is public and contains no game-derived code. Public CI
+uses synthetic fixtures only. The target is the original package
+`io.github.p4grecomp`, not the synthetic NativeActivity test package.
+
+## Optional private build of the original launcher with a game module
+
+For offline experiments, the private build path can still compile a local
+analysis into `libp4g.so`. The directory must contain:
 
 - `recomp_funcs.c`
 - `vita_module_config.h`
@@ -61,30 +95,26 @@ repository. The directory must contain:
 Keep the matching analyzed `eboot.elf` in the app's existing data directory:
 `Android/data/io.github.p4grecomp/files/vita/analysis/latest/eboot.elf`.
 
-With Android SDK/NDK, the pinned `vitarecomp` checkout, and the VitaSDK NID
-database available locally, build the **original P4G package**:
+With Android SDK/NDK and the pinned `vitarecomp` checkout available locally:
 
 ```sh
 VITARECOMP_SOURCE_DIR=/path/to/vitarecomp \
 VITA_GAME_MODULE_DIR=/path/to/exported/analysis/latest \
-VITA_NID_DB_DIR=/path/to/vita-headers/db/360 \
 bash android/build_apk.sh --game p4g
 ```
 
-Do not set `LAUNCHER_ONLY=1` for this build. The script automatically splits
-the large generated C file into 1,000-function translation units and keeps the
-dispatch table separate, reducing peak compiler memory. It then builds the Vita
-host and packages it as `lib/arm64-v8a/libp4g.so` in the existing
-`io.github.p4grecomp` APK. It does not create a second game app. The generated
-C is game-derived material: keep the export and resulting APK private, and do
-not upload them to this public repository or its CI.
+Do not set `LAUNCHER_ONLY=1` for this build. The script splits the large
+generated C file into bounded translation units, audits imports, builds the
+Vita host and packages it as `lib/arm64-v8a/libp4g.so` in the original
+`io.github.p4grecomp` APK. Keep generated C and the resulting game-specific
+APK private; never upload them to this public repository or its CI.
 
-The APK build is a diagnostic bring-up, not proof of playability. A successful
-compile/link only proves the generated module and host fit together. Missing
-instructions, HLE imports, relocations, graphics, audio, or input can still
-stop startup. The first `RUNTIME_TRAP` in logcat is the next concrete work item;
-later errors after a trap are usually consequences, not independent bugs.
-
+A successful build is not proof of playability. The current runtime starts
+only the main analyzed module; dynamic loading of all dependent modules,
+complete HLE coverage, Vita GXM graphics, audio, and full input behavior are
+still incomplete. The first real-device boot attempt is intended to reveal
+the earliest concrete runtime trap, not to claim a playable game.
+ 
 ## Synthetic CI target
 
 CI also builds a separate synthetic-only NativeActivity APK to test generated
