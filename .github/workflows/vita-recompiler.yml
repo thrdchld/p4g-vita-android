@@ -21,13 +21,21 @@ jobs:
   build-and-test:
     name: Build ARMv7/Thumb-2 recompiler and run synthetic tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       VITARECOMP_REF: 6ed4a5c59045706292c8ec03dfe5207ecc4033a4
 
     steps:
       - name: Checkout this project
         uses: actions/checkout@v4
+
+      - name: Set up Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install Android NDK
+        run: sdkmanager 'ndk;28.2.13676358'
 
       - name: Fetch pinned Vita recompiler
         shell: bash
@@ -37,7 +45,6 @@ jobs:
           git -C "$RUNNER_TEMP/vitarecomp" remote add origin https://github.com/sp00nznet/vitarecomp.git
           git -C "$RUNNER_TEMP/vitarecomp" fetch --depth 1 origin "$VITARECOMP_REF"
           git -C "$RUNNER_TEMP/vitarecomp" checkout --detach FETCH_HEAD
-
           actual="$(git -C "$RUNNER_TEMP/vitarecomp" rev-parse HEAD)"
           test "$actual" = "$VITARECOMP_REF"
           echo "Using vitarecomp $actual"
@@ -66,8 +73,11 @@ jobs:
           test -s "$tool"
           echo "Built ARMv7/Thumb-2 tool: $tool"
 
-      - name: Prove synthetic Thumb-to-C emission
+      - name: Prove synthetic recompilation and Android ARM64 output
         run: |
           set -euo pipefail
           tool="$(find "$RUNNER_TEMP/vitarecomp-build" -type f -name armrecomp -perm -u+x -print -quit)"
-          python3 tests/synthetic/test_synthetic_emit.py "$tool" "$RUNNER_TEMP/synthetic-emit"
+          clang="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          test -x "$clang"
+          python3 tests/synthetic/test_synthetic_emit.py \
+            "$tool" "$RUNNER_TEMP/vitarecomp" "$RUNNER_TEMP/synthetic-emit" "$clang"

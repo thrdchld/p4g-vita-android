@@ -44,7 +44,7 @@ The `Vita ARMv7 recompiler foundation` GitHub Actions workflow:
 2. Fetches the exact pinned `vitarecomp` revision.
 3. Configures and builds its CMake runtime and `armrecomp` executable.
 4. Runs its synthetic container, decoder, and runtime test suite with CTest.
-5. Verifies that the recompiler executable was produced.\n6. Generates a synthetic Vita ELF containing a tiny Thumb function, runs `armrecomp emit`, and checks that the expected C function declaration appears.
+5. Verifies that the recompiler executable was produced.\n6. Generates a synthetic Vita ELF containing a tiny Thumb function, runs `armrecomp emit`, compiles and executes the generated C on the host, then cross-compiles it with the Android NDK for `arm64-v8a`.
 
 The upstream test suite uses synthetic fixtures. This keeps game dumps, encrypted executables, keys, and proprietary game assets out of GitHub Actions.
 
