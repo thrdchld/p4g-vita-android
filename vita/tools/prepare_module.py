@@ -97,7 +97,8 @@ def main() -> int:
         if not generated.is_file() or generated.stat().st_size == 0:
             raise ValueError("armrecomp did not produce generated C")
         print(f"Prepared module: {name}")
-        print(f"module_start: 0x{entry:08X}")\n        print(f"module GP: 0x{gp_value:08X}")
+        print(f"module_start: 0x{entry:08X}")
+        print(f"module GP: 0x{gp_value:08X}")
         print(f"generated C: {generated}")
         print(f"import stubs: {imports}")
         print("No game files were copied into the repository.")
