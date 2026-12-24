@@ -104,7 +104,8 @@ jobs:
           unzip -l "$apk" | grep -q 'classes.dex'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libvita_recomp_cli.so'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libp4g.so'
-          readelf -Ws <(unzip -p "$apk" lib/arm64-v8a/libp4g.so) 2>/dev/null | grep -q 'vita_tcc_android_smoke' || true
+          unzip -p "$apk" lib/arm64-v8a/libp4g.so > "$RUNNER_TEMP/libp4g.so"
+          strings "$RUNNER_TEMP/libp4g.so" | grep -q 'TCC_ANDROID_JIT_SMOKE'
           echo "PASS: original P4G launcher packaged with the ARM64 Vita host and embedded TinyCC runtime probe; no game module is embedded yet."
 
       - name: Upload installable launcher APK

@@ -15,6 +15,7 @@ test -f "$src/meson.build"
 test -x "$tool/aarch64-linux-android29-clang"
 command -v meson >/dev/null
 command -v ninja >/dev/null
+rm -rf "$build"
 mkdir -p "$build" "$out"
 cat > "$build/android-aarch64.ini" <<EOF
 [binaries]
@@ -34,7 +35,7 @@ c_args = ['--target=aarch64-linux-android29']
 c_link_args = ['--target=aarch64-linux-android29']
 EOF
 meson setup "$build" "$src" --cross-file "$build/android-aarch64.ini" \
-  --buildtype=release -Ddefault_library=static --prefix="$out/install" --wipe
+  --buildtype=release -Ddefault_library=static --prefix="$out/install"
 ninja -C "$build"
 archive="$(find "$build" -name libtcc.a -type f -print -quit)"
 test -s "$archive"
