@@ -37,7 +37,7 @@ public final class VitaModuleSymbolsTest {
             // 0x20 export entry at executable segment offset 0x200.
             out.seek(0x300); w16(out, 0x20); out.seek(0x306); w16(out, 1);
             out.seek(0x30C); w32(out, 0xAABBCCDDL); w32(out, 0x82000010L);
-            out.seek(0x314); w32(out, 0x82000020L); out.seek(0x31C); w32(out, 0x810000A1L);
+            out.seek(0x314); w32(out, 0x82000020L); out.seek(0x31C); w32(out, 0x82000024L);
             out.seek(0x510); out.write("SceTest\0".getBytes("US-ASCII"));
             out.seek(0x520); w32(out, 0x11223344L);
             out.seek(0x524); w32(out, 0x810000A1L);
