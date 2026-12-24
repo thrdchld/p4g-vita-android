@@ -112,7 +112,7 @@ if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
             fi
         done
         echo "PASS: TinyCC can resolve exported Vita CPU state, dispatcher, memory, HLE and compiler symbols."
-    fifi
+    fi
 fi
 
 if [ "$vita_module" = 1 ]; then
