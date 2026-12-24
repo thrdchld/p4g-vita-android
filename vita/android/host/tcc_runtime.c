@@ -103,32 +103,6 @@ static int collect_sources(const char *directory, char **paths, int capacity) {
     return count;
 }
 
-static int brace_delta(const char *line) {
-    int depth = 0;
-    int block_comment = 0, string = 0, character = 0, escaped = 0;
-    for (size_t i = 0; line[i]; ++i) {
-        char c = line[i], next = line[i + 1];
-        if (block_comment) {
-            if (c == '*' && next == '/') { block_comment = 0; ++i; }
-            continue;
-        }
-        if (string || character) {
-            if (escaped) escaped = 0;
-            else if (c == '\\') escaped = 1;
-            else if (string && c == '"') string = 0;
-            else if (character && c == '\'') character = 0;
-            continue;
-        }
-        if (c == '/' && next == '*') { block_comment = 1; ++i; }
-        else if (c == '/' && next == '/') break;
-        else if (c == '"') string = 1;
-        else if (c == '\'') character = 1;
-        else if (c == '{') ++depth;
-        else if (c == '}') --depth;
-    }
-    return depth;
-}
-
 static int hle_stub_definition(const char *line, char *symbol, size_t capacity) {
     const char *p = line;
     while (*p == ' ' || *p == '\t') ++p;
