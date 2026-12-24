@@ -5,6 +5,8 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Reads the Vita .sce_module_info entry point and writes the CMake host config. */
 final class VitaModuleConfig {
