@@ -124,3 +124,29 @@ Look for the first `RUNTIME_TRAP` line:
 Also retain the preceding startup lines. They show whether the ELF was found,
 validated, mapped, and whether `module_start` was entered. Do not treat later
 crash lines as independent bugs until the first blocker is fixed.
+
+
+## Build the Vita host into the original P4G launcher
+
+The normal public launcher APK contains the importer/recompiler UI but no game
+runtime. Once the local analysis has produced `eboot.elf`, `recomp_funcs.c`,
+`vita_module_config.h`, and `recomp_funcs_imports/`, a private build can
+compile that module into the **original** `io.github.p4grecomp` package:
+
+```sh
+VITARECOMP_SOURCE_DIR=/path/to/vitarecomp \
+VITA_GAME_MODULE_DIR=/path/to/local/analysis/latest \
+bash android/build_apk.sh --game p4g
+```
+
+The build replaces the inherited Switch `libp4g.so` with the Vita host while
+keeping the same launcher package, VPK data location, and Java launcher. The
+host reads the analyzed ELF from
+`Android/data/io.github.p4grecomp/files/vita/analysis/latest/eboot.elf`.
+Do not use `LAUNCHER_ONLY=1` for this private runtime build. The output remains
+private because it contains game-derived C code. It is not uploaded by CI.
+
+The launcher only enables **Play** when both the Vita host library and analyzed
+ELF are present. This first boot path is diagnostic: unsupported instructions
+and imports stop with a named logcat trap. It does not imply that P4G is
+playable; GXM, HLE, constructors, module loading and other runtime work remain.

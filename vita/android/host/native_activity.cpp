@@ -1,4 +1,5 @@
 #include <android/log.h>
+#include <jni.h>
 #include <android/native_activity.h>
 #include <android/api-level.h>
 #include <vulkan/vulkan.h>
@@ -198,25 +199,32 @@ void try_load_local_module(ANativeActivity* activity) {
     };
     char path[1024] = {};
     bool found = false;
+    const char* relative_paths[] = {
+        "vita/analysis/latest/eboot.elf",
+        "vita/eboot.elf"
+    };
 
     for (const char* root : roots) {
         if (!root || !root[0]) continue;
-        const int written = std::snprintf(path, sizeof(path),
-            "%s/vita/eboot.elf", root);
-        if (written <= 0 || static_cast<size_t>(written) >= sizeof(path)) {
-            __android_log_print(ANDROID_LOG_ERROR, kTag,
-                "Local module path is too long.");
-            continue;
+        for (const char* relative : relative_paths) {
+            const int written = std::snprintf(path, sizeof(path),
+                "%s/%s", root, relative);
+            if (written <= 0 || static_cast<size_t>(written) >= sizeof(path)) {
+                __android_log_print(ANDROID_LOG_ERROR, kTag,
+                    "Local module path is too long.");
+                continue;
+            }
+            if (is_arm_elf32(path)) {
+                found = true;
+                break;
+            }
         }
-        if (is_arm_elf32(path)) {
-            found = true;
-            break;
-        }
+        if (found) break;
     }
 
     if (!found) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
-            "No local decrypted ARM32 ELF found in app-specific vita/eboot.elf paths; no game module loaded.");
+            "No analyzed ARM32 ELF found. Expected vita/analysis/latest/eboot.elf; run the Vita analysis once before Play.");
         return;
     }
 
@@ -346,4 +354,12 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
 #else
     try_load_local_module(activity);
 #endif
+}
+
+// The original Java launcher reads this counter for its performance overlay.
+// Vita bring-up has no frame presentation yet, so report zero instead of crashing
+// with UnsatisfiedLinkError while the runtime is still being developed.
+extern "C" JNIEXPORT jlong JNICALL
+Java_io_github_p4grecomp_GameActivity_nativeFrames(JNIEnv*, jclass) {
+    return 0;
 }

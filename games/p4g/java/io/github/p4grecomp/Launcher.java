@@ -432,18 +432,30 @@ public class Launcher extends Activity {
         TextView inventory=new TextView(this);inventory.setText(VitaGameInstaller.installedSummary(this));
         inventory.setTextColor(P4gTheme.TEXT);inventory.setTextSize(13);inventory.setPadding(dp(10),dp(10),dp(10),dp(10));
         inventory.setBackgroundColor(P4gTheme.PANEL);root.addView(inventory,new LinearLayout.LayoutParams(-1,-2));
-        boolean hasExecutable=false;
-        try{hasExecutable=VitaGameInstaller.mainExecutable(this)!=null;}catch(Exception ignored){}
+        boolean hasExecutable=false, vitaRuntimeReady=false;
+        try{
+            hasExecutable=VitaGameInstaller.mainExecutable(this)!=null;
+            File analyzedElf=new File(VitaGameInstaller.analysisDir(this),"latest/eboot.elf");
+            File nativeHost=new File(getApplicationInfo().nativeLibraryDir,"libp4g.so");
+            vitaRuntimeReady=VitaGameInstaller.installed(this)&&analyzedElf.isFile()&&nativeHost.isFile();
+        }catch(Exception ignored){}
         Button recomp=new Button(this);P4gTheme.button(recomp,true);recomp.setAllCaps(false);
-        recomp.setText(t("Analisar e recompilar","Analyze & recompile"));recomp.setEnabled(hasExecutable);
+        recomp.setText(t("Analizar y recompilar","Analyze & recompile"));recomp.setEnabled(hasExecutable);
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(52));rp.topMargin=dp(14);root.addView(recomp,rp);
         recomp.setOnClickListener(v->startActivity(new Intent(this,VitaRecompActivity.class)));
+        Button playVita=new Button(this);P4gTheme.button(playVita,vitaRuntimeReady);playVita.setAllCaps(false);
+        playVita.setText(t("Iniciar Persona 4 Golden","Play Persona 4 Golden"));playVita.setEnabled(vitaRuntimeReady);
+        LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,dp(50));vp.topMargin=dp(6);root.addView(playVita,vp);
+        playVita.setOnClickListener(v->startActivity(new Intent(this,GameActivity.class)));
         Button logs=new Button(this);P4gTheme.button(logs,false);logs.setAllCaps(false);logs.setText(t("Registros de diagnóstico","Diagnostic logs"));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.topMargin=dp(6);root.addView(logs,lp);
         logs.setOnClickListener(v->startActivity(new Intent(this,VitaLogsActivity.class)));
         TextView limitation=new TextView(this);
-        limitation.setText(t("Catatan: recompilasi menghasilkan source C dan laporan. Runtime Vita lengkap, HLE, renderer GXM, dan tombol Play belum tersedia.",
-            "Note: recompilation produces C source and reports. A complete Vita runtime, HLE, GXM renderer, and Play action are not available yet."));
+        limitation.setText(vitaRuntimeReady
+            ? t("Runtime ARM64 terpasang. Boot awal masih eksperimental; periksa log untuk instruksi atau fungsi Vita yang belum didukung.",
+                 "ARM64 runtime is installed. Initial boot is experimental; check logs for unsupported Vita instructions or functions.")
+            : t("Analisis menghasilkan source C. Tombol Play aktif setelah runtime hasil kompilasi dipasang bersama ELF hasil analisis.",
+                 "Analysis generates C source. Play becomes available after a compiled runtime is installed with the analyzed ELF."));
         limitation.setTextColor(P4gTheme.YELLOW);limitation.setTextSize(12);limitation.setPadding(0,dp(14),0,dp(10));root.addView(limitation);
         addLauncherSettings(root);
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(P4gTheme.BACKGROUND);scroll.setFillViewport(true);scroll.addView(root);

@@ -40,18 +40,22 @@ elif [ -f "$root/android/$game/AndroidManifest.xml" ]; then
     launcher=1
     la="$root/android/$game"
 fi
-if [ "$launcher" = 1 ] && [ "${LAUNCHER_ONLY:-0}" = 1 ]; then
+vita_module=0
+if [ "$game" = p4g ] && [ -n "${VITA_GAME_MODULE_DIR:-}" ]; then
+    vita_module=1
+    skip_native=0
+elif [ "$launcher" = 1 ] && [ "${LAUNCHER_ONLY:-0}" = 1 ]; then
     echo "LAUNCHER_ONLY: no game library (Play will not start the game)"
     skip_native=1
 else
     skip_native=0
 fi
-if [ "$skip_native" = 0 ] && [ ! -f "$build/build.ninja" ]; then
+if [ "$skip_native" = 0 ] && [ "$vita_module" = 0 ] && [ ! -f "$build/build.ninja" ]; then
     cmake -S "$root" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DANDROID_STL=c++_static -DNX_GAME="$game"
 fi
-if [ "$skip_native" = 0 ]; then cmake --build "$build" --target "$game"; fi
+if [ "$skip_native" = 0 ] && [ "$vita_module" = 0 ]; then cmake --build "$build" --target "$game"; fi
 
 rm -rf "$out"
 mkdir -p "$out/lib/arm64-v8a"
@@ -67,7 +71,23 @@ if [ "$game" = "p4g" ]; then
     "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded \
         -o "$out/lib/arm64-v8a/libvita_recomp_cli.so" "$priv/vita-cli-build/libvita_recomp_cli.so"
 fi
-if [ "$skip_native" = 0 ]; then
+if [ "$vita_module" = 1 ]; then
+    : "${VITARECOMP_SOURCE_DIR:?VITARECOMP_SOURCE_DIR must point to the pinned vitarecomp checkout}"
+    test -f "$VITA_GAME_MODULE_DIR/recomp_funcs.c"
+    test -f "$VITA_GAME_MODULE_DIR/vita_module_config.h"
+    test -d "$VITA_GAME_MODULE_DIR/recomp_funcs_imports"
+    cmake -S "$root/vita" -B "$priv/vita-game-build" \
+        -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+        -DVITARECOMP_SOURCE_DIR="$VITARECOMP_SOURCE_DIR" \
+        -DVITA_RECOMP_MODULE_DIR="$VITA_GAME_MODULE_DIR" \
+        -DVITA_ENABLE_SYNTHETIC_SMOKE="${VITA_ENABLE_SYNTHETIC_SMOKE:-OFF}" \
+        -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$priv/vita-game-build" --target vita_android_host --parallel 2
+    test -s "$priv/vita-game-build/libvita_android_host.so"
+    "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded \
+        -o "$out/lib/arm64-v8a/libp4g.so" "$priv/vita-game-build/libvita_android_host.so"
+elif [ "$skip_native" = 0 ]; then
     "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded -o "$out/lib/arm64-v8a/lib$game.so" "$build/lib$game.so"
 fi
 
