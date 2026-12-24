@@ -379,7 +379,14 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
             i < source_count ? "recomp_funcs_part"
                 : (i == source_count ? "dispatch" : "import_stubs"));
         result = compile_object(source, object_path, tcc_root, vita_include);
-        if (result != 0) break;
+        if (result != 0) {
+            __android_log_print(ANDROID_LOG_ERROR, TCC_TAG,
+                "TCC_OBJECT_COMPILE_FAILED index=%d source=%s result=%d compiler=%s",
+                i + 1, i < source_count ? sources[i] :
+                    (i == source_count ? dispatch_path : "filtered_imports"),
+                result, g_tcc_error[0] ? g_tcc_error : "no compiler detail");
+            break;
+        }
     }
     for (int i=0;i<source_count;i++) free(sources[i]);
 
@@ -395,10 +402,22 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         if (!g_libm_handle) g_libm_handle = dlopen("libm.so", RTLD_NOW | RTLD_LOCAL);
         tcc_set_linker_resolve_func(link, NULL, resolve_host_symbol);
         for (int i=0;i<object_count;i++) {
-            if (tcc_add_file(link, objects[i]) != 0) { result = -21; break; }
+            if (tcc_add_file(link, objects[i]) != 0) {
+                __android_log_print(ANDROID_LOG_ERROR, TCC_TAG,
+                    "TCC_OBJECT_LINK_FAILED index=%d path=%s compiler=%s",
+                    i + 1, objects[i],
+                    g_tcc_error[0] ? g_tcc_error : "no linker detail");
+                result = -21;
+                break;
+            }
         }
     }
-    if (result == 0 && tcc_relocate(link) != 0) result = -22;
+    if (result == 0 && tcc_relocate(link) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, TCC_TAG,
+            "TCC_RELOCATION_FAILED compiler=%s",
+            g_tcc_error[0] ? g_tcc_error : "no relocation detail");
+        result = -22;
+    }
     if (result == 0) {
         void (*register_functions)(void) =
             (void (*)(void))tcc_get_symbol(link, "vita_register_functions");
