@@ -25,6 +25,7 @@ find_library(VITA_VULKAN_LIBRARY vulkan REQUIRED)
 
 add_library(vita_android_host SHARED
     android/host/native_activity.cpp
+    android/host/elf_preflight.c
     android/host/android_traps.cpp
     android/host/hle_thread.cpp
     android/host/hle_sysmem.cpp

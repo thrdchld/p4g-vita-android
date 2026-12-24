@@ -97,6 +97,14 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
             --output-on-failure --no-tests=error
 
+      - name: Test strict Vita ELF preflight on host
+        run: |
+          set -euo pipefail
+          cc -std=c11 -Wall -Wextra -Werror -I vita/android/host \
+            vita/android/host/elf_preflight.c tests/native/elf_preflight_test.c \
+            -o "$RUNNER_TEMP/vita-elf-preflight-test"
+          "$RUNNER_TEMP/vita-elf-preflight-test"
+
       - name: Test cooperative Vita thread HLE on host
         shell: bash
         run: |

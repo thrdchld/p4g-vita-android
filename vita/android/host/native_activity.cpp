@@ -3,6 +3,7 @@
 #include <android/native_activity.h>
 #include <android/api-level.h>
 #include <vulkan/vulkan.h>
+#include "elf_preflight.h"
 
 extern "C" {
 #include "vitarecomp/cpu.h"
@@ -271,11 +272,22 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "Found local ARM32 ELF at %s.", path);
 
+    vita_elf_info checked = {};
+    char validationError[192] = {};
+    if (vita_elf_preflight(path, &checked, validationError,
+                           sizeof(validationError)) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Rejected local ELF during strict preflight: %s.", validationError);
+        return;
+    }
+
     vita_load_info info = {};
     if (vita_probe_elf(path, &info) != 0 ||
-        info.segments <= 0 || info.highest <= info.lowest) {
+        info.segments <= 0 || info.highest <= info.lowest ||
+        info.lowest != checked.lowest || info.highest != checked.highest ||
+        static_cast<uint32_t>(info.segments) != checked.segments) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-                            "Rejected local ELF: segment probe failed.");
+                            "Rejected local ELF: upstream probe disagrees with strict preflight.");
         return;
     }
 
