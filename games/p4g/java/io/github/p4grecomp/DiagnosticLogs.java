@@ -223,18 +223,22 @@ final class DiagnosticLogs {
                 out.write("Android log snapshot unavailable (exit " + logcat.exitValue() + ").\n");
                 return false;
             }
-            boolean gameMessages = false;
+            boolean capturedLines = false;
             try (BufferedReader in = new BufferedReader(new InputStreamReader(
                     new FileInputStream(snapshot), StandardCharsets.UTF_8))) {
                 for (int i = 0; i < MAX_LINES; ++i) {
                     String line = in.readLine();
                     if (line == null) break;
-                    if (line.contains(" p4g ")) gameMessages = true;
+                    capturedLines = true;
                     out.write(line);
                     out.newLine();
                 }
             }
-            return gameMessages;
+            // logcat's threadtime format does not guarantee a package-name
+            // token in each line. The UID and tag filters above already scope
+            // the snapshot to this app; do not discard valid Vita/native logs
+            // by looking for a literal " p4g " substring.
+            return capturedLines;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("Log export interrupted.", e);
