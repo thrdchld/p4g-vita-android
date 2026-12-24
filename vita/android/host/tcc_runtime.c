@@ -222,6 +222,21 @@ static void *resolve_host_symbol(void *opaque, const char *name) {
     return symbol;
 }
 
+static int verify_runtime_exports(char *error, size_t capacity) {
+    static const char *required[] = {
+        "r0", "sp", "flag_n", "vita_dispatch_init",
+        "vita_read32", "vita_write32", "vita_trap_import"
+    };
+    for (size_t i = 0; i < sizeof(required) / sizeof(required[0]); ++i) {
+        if (!resolve_host_symbol(NULL, required[i])) {
+            snprintf(error, capacity, "Required Vita runtime symbol is not exported: %s",
+                     required[i]);
+            return -1;
+        }
+    }
+    return 0;
+}
+
 static int read_module_config(const char *module_dir, uint32_t *entry,
                               uint32_t *init_addr, uint32_t *init_count) {
     char path[PATH_MAX];
@@ -269,6 +284,7 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
     }
     g_tcc_error[0] = 0;
     *entry = *init_addr = *init_count = 0;
+    if (verify_runtime_exports(error, error_capacity) != 0) return -24;
     int config_result = read_module_config(module_dir, entry, init_addr, init_count);
     if (config_result != 0) {
         snprintf(error, error_capacity, "Invalid Vita module config (%d).", config_result);
