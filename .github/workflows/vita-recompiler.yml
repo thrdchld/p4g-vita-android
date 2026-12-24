@@ -132,6 +132,7 @@ jobs:
           mkdir -p "$tcc_root" "$tcc_root/android-include" "$tcc_root/android-target-include"
           cp tests/native/tcc-include/stdint.h "$tcc_root/android-include/stdint.h"
           cp tests/native/tcc-include/string.h "$tcc_root/android-include/string.h"
+          cp tests/native/tcc-include/math.h "$tcc_root/android-include/math.h"
           ln -s "$RUNNER_TEMP/tinycc/include" "$tcc_root/include"
           cc -std=c11 -Wall -Wextra -Werror -rdynamic \
             -I tests/native/stubs -I "$RUNNER_TEMP/tinycc" \
