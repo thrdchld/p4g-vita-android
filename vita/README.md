@@ -24,6 +24,12 @@ and must not be installed as the game launcher.
 - Initial SceSysmem HLE allocates memory blocks from a dedicated guest arena,
   supports base/range/info queries and coalesces freed ranges. Ordinary SceLibc
   malloc remains bump-allocated. Host tests cover memory-block reuse.
+- Initial SceThreadMgr HLE supports guest thread create/start/exit/wait, thread
+  information queries, delays, mutexes, semaphores and event flags. Thread
+  teardown destroys synchronization objects only after guest workers finish.
+- ELF mapping and `module_start` execute on a dedicated host worker, not the
+  Android UI thread. Teardown retains guest memory while initialization or
+  guest workers are still active, avoiding use-after-free.
 - The launcher enables **Play** only when the original package contains the
   Vita host library and the analyzed `eboot.elf` is present.
 
