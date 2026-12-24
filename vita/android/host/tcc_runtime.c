@@ -187,7 +187,7 @@ static int configure_compiler(TCCState *state, const char *tcc_root,
     int n = snprintf(tcc_include, sizeof(tcc_include), "%s/include", tcc_root);
     if (n <= 0 || (size_t)n >= sizeof(tcc_include)) return -1;
     tcc_set_error_func(state, NULL, tcc_log_error);
-    if (tcc_set_lib_path(state, tcc_root) != 0) return -2;
+    tcc_set_lib_path(state, tcc_root);
     if (tcc_set_options(state, "-nostdlib -fPIC") != 0) return -3;
     if (tcc_add_sysinclude_path(state, tcc_include) != 0) return -4;
     if (tcc_add_include_path(state, vita_include) != 0) return -5;
@@ -295,8 +295,13 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
 
     char filtered[PATH_MAX];
     n1 = snprintf(filtered, sizeof(filtered), "%s/dispatch.filtered.c", directory);
-    if (n1 <= 0 || (size_t)n1 >= sizeof(filtered) ||
-        filter_dispatch(dispatch_path, filtered) != 0) {
+    if (n1 <= 0 || (size_t)n1 >= sizeof(filtered)) {
+        snprintf(error, error_capacity, "Dispatch filter path is too long.");
+        for (int i=0;i<source_count;i++) free(sources[i]);
+        rmdir(directory);
+        return -16;
+    }
+    if (filter_dispatch(dispatch_path, filtered) != 0) {
         snprintf(error, error_capacity, "Could not prepare dispatch/import defaults.");
         for (int i=0;i<source_count;i++) free(sources[i]);
         unlink(filtered); rmdir(directory);
@@ -312,12 +317,12 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         if (n1 <= 0 || (size_t)n1 >= sizeof(object_path)) { result = -17; break; }
         objects[object_count] = strdup(object_path);
         if (!objects[object_count]) { result = -18; break; }
+        object_count++;
         __android_log_print(ANDROID_LOG_INFO, TCC_TAG,
             "TCC_OBJECT_COMPILE_START index=%d/%d file=%s",
             i + 1, source_count + 1, i < source_count ? "recomp_funcs_part" : "dispatch");
         result = compile_object(source, object_path, tcc_root, vita_include);
         if (result != 0) break;
-        object_count++;
     }
     for (int i=0;i<source_count;i++) free(sources[i]);
 

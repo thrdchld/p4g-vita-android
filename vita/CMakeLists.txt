@@ -50,7 +50,7 @@ if(TARGET vita_tcc)
     target_compile_definitions(vita_android_host PRIVATE VITA_HAS_TCC=1)
 endif()
 target_compile_options(vita_android_host PRIVATE
-    -Wall -Wextra -Wpedantic -fvisibility=hidden
+    -Wall -Wextra -Wpedantic
 )
 
 # Keep all three diagnostic entry points in the APK even when a synthetic
