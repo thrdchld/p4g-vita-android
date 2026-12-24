@@ -109,6 +109,7 @@ final class VitaModuleSymbols {
                 " is outside file-backed PT_LOAD segments.");
         }
         String readName(long address)throws IOException {
+            if(address==0) return "";
             long off=vaToFile(address,1,false);
             Segment owner=null;
             for(Segment seg:segments) if(off>=seg.offset && off<seg.offset+seg.fileSize){owner=seg;break;}
