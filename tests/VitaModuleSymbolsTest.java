@@ -55,7 +55,19 @@ public final class VitaModuleSymbolsTest {
         String plan = new String(Files.readAllBytes(new File(dir, "vita_module_link_plan.tsv").toPath()), "UTF-8");
         if (!plan.contains("UNRESOLVED_EXTERNAL"))
             throw new AssertionError("Self-export must not satisfy a module's own import: " + plan);
-        System.out.println("PASS: Vita function NID tables resolve across separate PT_LOAD segments.");
+        File providerDir = new File(dir, "modules/provider");
+        File providerExports = new File(providerDir, "vita_exports.tsv");
+        providerDir.mkdirs();
+        Files.write(providerExports.toPath(), (
+            "module\tmodule_nid\tlibrary_nid\tlibrary\tfunction_nid\tfunction_address\n" +
+            "Provider\t0x87650001\t0xAABBCCDD\tSceTest\t0x11223344\t0x81000180\n"
+        ).getBytes("UTF-8"));
+        VitaModuleSymbols.buildPlan(dir);
+        plan = new String(Files.readAllBytes(new File(dir, "vita_module_link_plan.tsv").toPath()), "UTF-8");
+        if (!plan.contains("RESOLVED_MODULE_EXPORT") || !plan.contains("Provider") ||
+                !plan.contains("0x81000180"))
+            throw new AssertionError("Cross-module import was not linked by NID: " + plan);
+        System.out.println("PASS: Vita symbol tables, self-export exclusion and cross-module NID linking.");
     }
 
     private static void w16(RandomAccessFile out, int value) throws Exception {
