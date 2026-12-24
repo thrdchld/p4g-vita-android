@@ -27,11 +27,11 @@ def fixture(path: pathlib.Path, name: str, is_provider: bool):
     # module info at segment offset 0x20; import/export records at 0x100.
     struct.pack_into("<H", seg, 0x22, 0x0101)
     seg[0x24:0x24 + len(name)] = name.encode()
-    struct.pack_into("<I", seg, 0x44, 0x20)
-    struct.pack_into("<I", seg, 0x58, 0x200 if is_provider else 0x100)
-    struct.pack_into("<I", seg, 0x5C, 0x220 if is_provider else 0x120)
-    struct.pack_into("<I", seg, 0x60, 0x100 if is_provider else 0x200)
-    struct.pack_into("<I", seg, 0x64, 0x120 if is_provider else 0x220)
+    struct.pack_into("<I", seg, 0x44, 0x200 if is_provider else 0x100)  # export_top
+    struct.pack_into("<I", seg, 0x48, 0x220 if is_provider else 0x100)  # export_end
+    struct.pack_into("<I", seg, 0x4C, 0x100 if is_provider else 0x200)  # import_top
+    struct.pack_into("<I", seg, 0x50, 0x100 if is_provider else 0x234)  # import_end
+    struct.pack_into("<I", seg, 0x64, 0x80)  # module_start
     # Library name and parallel NID/address arrays.
     seg[0x300:0x30A] = b"SceTest\0\0\0"
     if is_provider:
