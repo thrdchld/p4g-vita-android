@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream;
 /** Installs the compiler and Vita runtime headers needed by the on-device C compiler. */
 final class VitaTccAssets {
     private static final String VERSION =
-            "tinycc-257aef9acafb23674d92ddef49299d394ce97740-vitarecomp-6ed4a5c59045706292c8ec03dfe5207ecc4033a4-android-ndk-r28c";
+            "tinycc-257aef9acafb23674d92ddef49299d394ce97740-vitarecomp-6ed4a5c59045706292c8ec03dfe5207ecc4033a4-android-ndk-r28c-sysroot-v2";
     private static final long MAX_UNPACKED_BYTES = 64L * 1024L * 1024L;
     private VitaTccAssets() {}
 
@@ -25,7 +25,14 @@ final class VitaTccAssets {
         File androidStdintHeader = new File(root, "tcc/android-include/stdint.h");
         File vitaHeader = new File(root, "vitarecomp/recomp_rt.h");
         File androidMathHeader = new File(root, "tcc/android-include/math.h");
-        if (marker.isFile() && androidStdintHeader.isFile() && vitaHeader.isFile() && androidMathHeader.isFile()) {
+        File androidStringHeader = new File(root, "tcc/android-include/string.h");
+        File tccInclude = new File(root, "tcc/include");
+        File tccLibraryHeader = new File(root, "tcc/tcclib.h");
+        File androidTargetInclude = new File(root, "tcc/android-target-include");
+        if (marker.isFile() && androidStdintHeader.isFile() && vitaHeader.isFile() &&
+                androidMathHeader.isFile() && androidStringHeader.isFile() &&
+                tccInclude.isDirectory() && tccLibraryHeader.isFile() &&
+                androidTargetInclude.isDirectory()) {
             String installed = new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8);
             if (VERSION.equals(installed)) return root;
         }
@@ -66,7 +73,10 @@ final class VitaTccAssets {
                 zip.closeEntry();
             }
         }
-        if (!androidStdintHeader.isFile() || !vitaHeader.isFile() || !androidMathHeader.isFile())
+        if (!androidStdintHeader.isFile() || !androidMathHeader.isFile() ||
+                !androidStringHeader.isFile() || !vitaHeader.isFile() ||
+                !tccInclude.isDirectory() || !tccLibraryHeader.isFile() ||
+                !androidTargetInclude.isDirectory())
             throw new IOException("Paket header TinyCC/Vita/Android tidak lengkap.");
         Files.write(marker.toPath(), VERSION.getBytes(StandardCharsets.UTF_8));
         return root;
