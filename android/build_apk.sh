@@ -77,6 +77,11 @@ if [ "$vita_module" = 1 ]; then
     test -f "$VITA_GAME_MODULE_DIR/vita_module_config.h"
     test -d "$VITA_GAME_MODULE_DIR/recomp_funcs_imports"
     python3 "$root/vita/tools/split_recomp.py" "$VITA_GAME_MODULE_DIR"
+    python3 "$root/vita/tools/audit_imports.py" \
+        --module-dir "$VITA_GAME_MODULE_DIR" \
+        --source-dir "$root/vita/android/host" \
+        --source-dir "$VITARECOMP_SOURCE_DIR/src"
+
     cmake -S "$root/vita" -B "$priv/vita-game-build" \
         -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
