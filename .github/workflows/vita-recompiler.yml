@@ -10,6 +10,7 @@ on:
       - 'README.md'
       - 'tests/synthetic/**'
       - 'vita/**'
+      - 'games/p4g/java/io/github/p4grecomp/VitaRecompActivity.java'
 
 permissions:
   contents: read
@@ -59,6 +60,23 @@ jobs:
       - name: Build upstream runtime and ARM recompiler
         run: |
           cmake --build "$RUNNER_TEMP/vitarecomp-build" --parallel 2
+
+      - name: Build the Android in-app recompiler JNI library
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          cmake -S vita -B "$RUNNER_TEMP/vita-recomp-cli" \
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DVITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/vita-recomp-cli" --target vita_recomp_cli --parallel 2
+          so="$RUNNER_TEMP/vita-recomp-cli/libvita_recomp_cli.so"
+          test -s "$so"
+          readelf -h "$so" | grep -q 'AArch64'
+          nm -D --defined-only "$so" | grep -q 'Java_io_github_p4grecomp_VitaRecompActivity_runCommand'
+          echo "PASS: armrecomp CLI is callable from the Android app through JNI"
 
       - name: Run upstream synthetic tests
         run: |

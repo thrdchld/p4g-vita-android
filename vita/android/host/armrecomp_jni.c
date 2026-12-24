@@ -55,6 +55,8 @@ Java_io_github_p4grecomp_VitaRecompActivity_runCommand(
     pthread_mutex_lock(&g_cli_mutex);
     fflush(stdout);
     fflush(stderr);
+    setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);
     int log_fd = open(log_path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0600);
     int old_out = dup(STDOUT_FILENO);
     int old_err = dup(STDERR_FILENO);

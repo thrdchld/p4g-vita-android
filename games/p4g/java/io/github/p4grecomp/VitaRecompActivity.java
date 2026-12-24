@@ -60,26 +60,32 @@ public class VitaRecompActivity extends Activity {
             }
             update(3,"Memeriksa file",input.getName());
             stage="Identifikasi format";
+            update(-2,stage,"armrecomp sedang membaca header dan struktur executable.");
             int rc=command(log,"info",input.getAbsolutePath());
             if(rc!=0)throw new RecompFailure(rc,tail(log));
+            update(12,stage,"Format executable berhasil diidentifikasi.");
             String info=read(log); File elf=input;
             if(info.contains("PFS-encrypted"))throw new RecompFailure(1,"File terdeteksi sebagai PFS-encrypted. Recompiler tidak membuka atau melewati enkripsi ini.");
             if(info.contains("SELF (SCE")) {
                 if(info.contains("ENCRYPTED"))throw new RecompFailure(1,"Executable berupa SELF dengan segmen terenkripsi. Aplikasi tidak melakukan dekripsi. Recompiler membutuhkan executable ELF yang dapat diakses secara sah.");
                 stage="Ekstraksi SELF tanpa enkripsi"; elf=new File(output,"eboot.elf");
-                update(18,stage,"Mengekstrak SELF yang tidak terenkripsi menjadi ELF.");
+                update(-2,stage,"Mengekstrak segmen SELF yang tidak terenkripsi.");
                 rc=command(log,"extract",input.getAbsolutePath(),elf.getAbsolutePath());
                 if(rc!=0)throw new RecompFailure(rc,tail(log));
+                update(24,stage,"ELF hasil ekstraksi siap dianalisis.");
             } else if(!info.contains("plain ELF32")&&!info.contains("velf")) {
                 throw new RecompFailure(1,"Format executable tidak dikenali armrecomp. Lihat bagian info pada log.");
             }
-            stage="Decode coverage"; update(32,stage,"Mengukur decoder ARM dan Thumb-2 pada segmen executable.");
+            stage="Decode coverage"; update(-2,stage,"Mengukur decoder ARM dan Thumb-2 pada segmen executable.");
             rc=command(log,"cover",elf.getAbsolutePath()); if(rc!=0)throw new RecompFailure(rc,tail(log));
-            stage="Analisis modul dan import"; update(48,stage,"Membaca metadata modul dan firmware import.");
+            update(40,stage,"Laporan coverage selesai ditulis.");
+            stage="Analisis modul dan import"; update(-2,stage,"Membaca metadata modul dan firmware import.");
             rc=command(log,"funcs",elf.getAbsolutePath()); if(rc!=0)throw new RecompFailure(rc,tail(log));
-            stage="Function discovery"; update(64,stage,"Menemukan fungsi dari entry point, export, call target, dan pointer.");
+            update(56,stage,"Metadata modul dan daftar import selesai.");
+            stage="Function discovery"; update(-2,stage,"Menemukan fungsi dari entry point, export, call target, dan pointer.");
             rc=command(log,"discover",elf.getAbsolutePath()); if(rc!=0)throw new RecompFailure(rc,tail(log));
-            stage="Emit source C"; update(80,stage,"Menerjemahkan instruksi yang didukung; instruksi lain dicatat sebagai runtime trap.");
+            update(72,stage,"Function discovery selesai.");
+            stage="Emit source C"; update(-2,stage,"Menerjemahkan instruksi yang didukung; instruksi lain dicatat sebagai runtime trap.");
             File generated=new File(output,"recomp_funcs.c");
             rc=command(log,"emit",elf.getAbsolutePath(),generated.getAbsolutePath(),"0");
             if(rc!=0)throw new RecompFailure(rc,tail(log));
@@ -107,7 +113,7 @@ public class VitaRecompActivity extends Activity {
     private void append(File f,String s)throws IOException{try(Writer w=new OutputStreamWriter(new FileOutputStream(f,true),StandardCharsets.UTF_8)){w.write(s);}}
     private void writeResult(File dir,String s)throws IOException{try(Writer w=new OutputStreamWriter(new FileOutputStream(new File(dir,"last-result.txt")),StandardCharsets.UTF_8)){w.write(s);}}
     private void deleteTree(File f)throws IOException{if(!f.exists())return;File[] a=f.listFiles();if(a!=null)for(File x:a)deleteTree(x);if(!f.delete())throw new IOException("Gagal menghapus output lama: "+f.getName());}
-    private void update(int pct,String stage,String detail){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;stageText.setText(stage);detailText.setText(detail);if(pct>=0)progress.setProgress(pct);else stageText.setTextColor(0xFFFF6B6B);});}
+    private void update(int pct,String stage,String detail){runOnUiThread(()->{if(isFinishing()||isDestroyed())return;stageText.setText(stage);detailText.setText(detail);if(pct==-2){progress.setIndeterminate(true);}else{progress.setIndeterminate(false);if(pct>=0)progress.setProgress(pct);else stageText.setTextColor(0xFFFF6B6B);}});}
     private void showFailure(String title,String message){new P4gDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("OK",null).show();}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private static final class RecompFailure extends Exception{RecompFailure(int rc,String detail){super("armrecomp exit code "+rc+"\n"+detail);}}
