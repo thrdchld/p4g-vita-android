@@ -9,6 +9,8 @@ on:
       - 'docs/VITA-ANDROID-ROADMAP.md'
       - 'README.md'
       - 'tests/synthetic/**'
+      - 'tests/native/**'
+      - 'tests/stubs/**'
       - 'vita/**'
       - 'games/p4g/java/**'
       - 'tests/test_vita_batch_analyzer.py'
