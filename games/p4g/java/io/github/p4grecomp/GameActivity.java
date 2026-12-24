@@ -38,6 +38,8 @@ public class GameActivity extends NativeActivity {
                 File elf = new File(moduleDir, "eboot.elf");
                 if (!elf.isFile()) throw new java.io.IOException(
                         "Hasil analisis eboot.elf belum tersedia. Jalankan Analyze & recompile terlebih dahulu.");
+                // Refresh ELF-derived entry/GP/init metadata without rerunning VPK analysis.
+                VitaModuleConfig.write(elf, moduleDir);
                 VitaRecompSourceSplitter.ensureSplit(moduleDir, 1000);
                 File tccHeaders = VitaTccAssets.install(this);
                 Os.setenv("VITA_TCC_HEADERS", tccHeaders.getCanonicalPath(), true);

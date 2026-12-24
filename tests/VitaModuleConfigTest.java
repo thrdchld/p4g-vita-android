@@ -50,6 +50,7 @@ public final class VitaModuleConfigTest {
         VitaModuleConfig.write(elf, dir);
         String header = new String(Files.readAllBytes(new File(dir, "vita_module_config.h").toPath()), "UTF-8");
         if (!header.contains("0x81000080u") || !header.contains("SyntheticP4G") ||
+                !header.contains("VITA_MODULE_GP_VALUE 0x81000010u") ||
                 !header.contains("VITA_INIT_ARRAY_ADDR 0x810000A0u") ||
                 !header.contains("VITA_INIT_ARRAY_COUNT 2u"))
             throw new AssertionError("Generated module header is incomplete: " + header);

@@ -128,6 +128,7 @@ final class VitaModuleConfig {
         File header = new File(outputDir, "vita_module_config.h");
         String content = "#pragma once\n" +
                 String.format(Locale.ROOT, "#define VITA_MODULE_START_ADDR 0x%08Xu\n", info.startAddress) +
+                String.format(Locale.ROOT, "#define VITA_MODULE_GP_VALUE 0x%08Xu\n", info.gpValue) +
                 "#define VITA_MODULE_NAME \"" + info.name + "\"\n" +
                 String.format(Locale.ROOT, "#define VITA_INIT_ARRAY_ADDR 0x%08Xu\n", info.initArrayAddress) +
                 String.format(Locale.ROOT, "#define VITA_INIT_ARRAY_COUNT %du\n", info.initArrayCount);

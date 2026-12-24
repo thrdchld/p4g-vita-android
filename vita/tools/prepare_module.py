@@ -15,7 +15,7 @@ PT_LOAD = 1
 PF_X = 1
 
 
-def read_module_entry(elf_path: pathlib.Path) -> tuple[int, str]:
+def read_module_entry(elf_path: pathlib.Path) -> tuple[int, str, int]:
     data = elf_path.read_bytes()
     if len(data) < 52 or data[:4] != b"\x7fELF":
         raise ValueError("input is not an ELF file")
@@ -55,10 +55,11 @@ def read_module_entry(elf_path: pathlib.Path) -> tuple[int, str]:
         raise ValueError(f"unsupported .sce_module_info version 0x{version:04X}")
     raw_name = data[mi + 4:mi + 31].split(b"\0", 1)[0]
     name = raw_name.decode("ascii", errors="replace") or "unnamed"
+    gp_value = struct.unpack_from("<I", data, mi + 0x20)[0]
     module_start = struct.unpack_from("<I", data, mi + 0x44)[0]
     if module_start == 0 or (module_start & 0x3FFFFFFE) >= filesz:
         raise ValueError("module_start is zero or outside executable segment")
-    return ((vaddr + module_start) & 0xFFFFFFFF, name)
+    return ((vaddr + module_start) & 0xFFFFFFFF, name, gp_value)
 
 
 def main() -> int:
@@ -70,7 +71,7 @@ def main() -> int:
     args = ap.parse_args()
 
     try:
-        entry, name = read_module_entry(args.elf)
+        entry, name, gp_value = read_module_entry(args.elf)
         args.out.mkdir(parents=True, exist_ok=True)
         generated = args.out / "recomp_funcs.c"
         command = [str(args.tool), "emit", str(args.elf), str(generated), "0"]
@@ -89,13 +90,14 @@ def main() -> int:
         header.write_text(
             "#pragma once\n"
             f'#define VITA_MODULE_START_ADDR 0x{entry:08X}u\n'
+            f'#define VITA_MODULE_GP_VALUE 0x{gp_value:08X}u\n'
             f'#define VITA_MODULE_NAME "{name}"\n',
             encoding="utf-8",
         )
         if not generated.is_file() or generated.stat().st_size == 0:
             raise ValueError("armrecomp did not produce generated C")
         print(f"Prepared module: {name}")
-        print(f"module_start: 0x{entry:08X}")
+        print(f"module_start: 0x{entry:08X}")\n        print(f"module GP: 0x{gp_value:08X}")
         print(f"generated C: {generated}")
         print(f"import stubs: {imports}")
         print("No game files were copied into the repository.")

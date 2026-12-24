@@ -20,6 +20,7 @@ def main() -> int:
         executable = bytearray(0x100)
         struct.pack_into("<H", executable, 0x02, 0x0101)
         executable[0x04:0x0D] = b"SYNTHETIC"
+        struct.pack_into("<I", executable, 0x20, 0x81000010)
         struct.pack_into("<I", executable, 0x44, 0x81)
         ident = b"\x7fELF" + bytes((1, 1, 1)) + bytes(9)
         header = struct.pack("<16sHHIIIIIHHHHHH", ident, 0xFE00, 40, 1,
@@ -35,9 +36,10 @@ def main() -> int:
         image[0x100:0x120] = data_segment
         image[0x200:] = executable
         path.write_bytes(image)
-        entry, name = module.read_module_entry(path)
+        entry, name, gp_value = module.read_module_entry(path)
         assert entry == 0x81000081, hex(entry)
         assert name == "SYNTHETIC", name
+        assert gp_value == 0x81000010, hex(gp_value)
     print("PASS: module metadata parser resolves segment-relative module_start")
     return 0
 
