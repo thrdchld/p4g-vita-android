@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 public class VitaRecompActivity extends Activity {
     private TextView stageText,detailText;
     private ProgressBar progress;
-    private Button startButton;
+    private Button startButton,resolveButton;
     private boolean running,libraryReady;
     private static native int runCommand(String[] args,String logPath);
 
@@ -30,9 +30,14 @@ public class VitaRecompActivity extends Activity {
         TextView warning=new TextView(this); warning.setText("Hasil tahap ini adalah source C dan laporan. Source belum dikompilasi menjadi library game, belum menjalankan module_start, dan belum membuktikan game bisa dimainkan."); warning.setTextColor(P4gTheme.YELLOW); warning.setTextSize(13); root.addView(warning);
         startButton=new Button(this); P4gTheme.button(startButton,true); startButton.setAllCaps(false); startButton.setText("Mulai analisis & recompilasi"); startButton.setEnabled(libraryReady);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(50)); bp.topMargin=dp(22); root.addView(startButton,bp);
+        resolveButton=new Button(this); P4gTheme.button(resolveButton,false); resolveButton.setAllCaps(false);
+        resolveButton.setText("Pulihkan nama import tanpa analisis ulang");
+        resolveButton.setEnabled(libraryReady&&hasExistingAnalysis());
+        LinearLayout.LayoutParams rbp=new LinearLayout.LayoutParams(-1,dp(48)); rbp.topMargin=dp(6); root.addView(resolveButton,rbp);
         Button logs=new Button(this); P4gTheme.button(logs,false); logs.setAllCaps(false); logs.setText("Buka log diagnostik"); root.addView(logs,new LinearLayout.LayoutParams(-1,dp(46)));
         Button back=new Button(this); P4gTheme.button(back,false); back.setAllCaps(false); back.setText("Kembali"); root.addView(back,new LinearLayout.LayoutParams(-1,dp(46)));
         startButton.setOnClickListener(v->startAnalysis());
+        resolveButton.setOnClickListener(v->resolveExistingImports());
         logs.setOnClickListener(v->startActivity(new android.content.Intent(this,VitaLogsActivity.class)));
         back.setOnClickListener(v->finish()); setContentView(root);
     }
@@ -43,7 +48,7 @@ public class VitaRecompActivity extends Activity {
         try { executable=VitaGameInstaller.mainExecutable(this); }
         catch(Exception e){showFailure("Tidak bisa membuka executable",e.toString());return;}
         if(executable==null){showFailure("Executable tidak ditemukan","Impor VPK terlebih dahulu. Paket harus memiliki eboot.bin atau kandidat ELF.");return;}
-        running=true; startButton.setEnabled(false); progress.setProgress(0);
+        running=true; startButton.setEnabled(false); resolveButton.setEnabled(false); progress.setProgress(0);
         new Thread(()->perform(executable),"Vita-armrecomp").start();
     }
 
@@ -87,7 +92,50 @@ public class VitaRecompActivity extends Activity {
             try {if(log!=null)append(log,"\n[ANDROID] FAILED_STAGE="+stage+"\n[ANDROID] "+e+"\n");}catch(Exception ignored){}
             VitaGameInstaller.log(this,"ERROR","RECOMP_FAILED stage="+stage+" reason="+e);
             update(-1,"Recompilasi gagal",failure+"\n\nLog: "+(log==null?"tidak tersedia":log.getAbsolutePath()));
-        } finally {runOnUiThread(()->{running=false;startButton.setEnabled(libraryReady);});}
+        } finally {runOnUiThread(()->{running=false;startButton.setEnabled(libraryReady);resolveButton.setEnabled(libraryReady&&hasExistingAnalysis());});}
+    }
+
+    private boolean hasExistingAnalysis() {
+        try { return new File(VitaGameInstaller.analysisDir(this),"latest/modules.tsv").isFile(); }
+        catch (Exception ignored) { return false; }
+    }
+
+    private void resolveExistingImports() {
+        if (running) return;
+        if (!hasExistingAnalysis()) {
+            showFailure("Analisis belum tersedia","Jalankan analisis sekali terlebih dahulu. Resolusi ini hanya memperbaiki nama import dari source yang sudah ada.");
+            return;
+        }
+        File output;
+        try { output = new File(VitaGameInstaller.analysisDir(this),"latest"); }
+        catch (Exception e) { showFailure("Folder analisis tidak tersedia",e.toString()); return; }
+        running=true; startButton.setEnabled(false); resolveButton.setEnabled(false); progress.setProgress(0);
+        new Thread(()->performImportResolution(output),"Vita-import-resolution").start();
+    }
+
+    private void performImportResolution(File output) {
+        try {
+            File nidDb=VitaNidDatabase.ensure(this);
+            if(nidDb==null)throw new IOException("Database NID Vita tidak tersedia di APK ini.");
+            VitaImportResolver.Result result=VitaImportResolver.resolve(
+                VitaGameInstaller.gameDir(this),output,nidDb,
+                (moduleLog,args)->command(moduleLog,args),
+                (pct,detail)->update(pct,"Memulihkan nama import",detail)
+            );
+            File latest=new File(output,"latest.log");
+            append(latest,"\n[IMPORT_RESOLUTION] "+result.summary()+"\n");
+            writeResult(output,"STATUS=NID_NAMES_RESOLVED\n"+result.summary()+"\n");
+            VitaGameInstaller.log(this,"INFO","NID_RESOLUTION_OK modules="+result.modules+
+                " failed="+result.failed+" named="+result.resolvedSymbols+
+                " numeric="+result.remainingSymbols);
+            update(100,"Resolusi nama import selesai",result.summary()+
+                "\n\nDiscovery dan emit tidak dijalankan ulang. Source C siap diekspor untuk build privat.");
+        } catch(Exception e) {
+            VitaGameInstaller.log(this,"ERROR","NID_RESOLUTION_FAILED "+e);
+            update(-1,"Resolusi nama import gagal",e.toString());
+        } finally {
+            runOnUiThread(()->{running=false;startButton.setEnabled(libraryReady);resolveButton.setEnabled(libraryReady&&hasExistingAnalysis());});
+        }
     }
 
     private int command(File log,String... args)throws Exception {
