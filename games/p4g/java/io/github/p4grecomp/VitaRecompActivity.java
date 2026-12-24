@@ -28,7 +28,7 @@ public class VitaRecompActivity extends Activity {
         detailText=new TextView(this); detailText.setTextColor(P4gTheme.MUTED); detailText.setTextSize(14); detailText.setPadding(0,dp(6),0,dp(16));
         detailText.setText(libraryReady?"Pipeline: info → ekstraksi SELF jika tidak terenkripsi → coverage → discovery → emit C."
             :"APK belum memuat libvita_recomp_cli.so. Bangun ulang APK dari workflow Vita launcher."); root.addView(detailText);
-        TextView warning=new TextView(this); warning.setText("Hasil tahap ini adalah source C dan laporan. Source belum dikompilasi menjadi library game, belum menjalankan module_start, dan belum membuktikan game bisa dimainkan."); warning.setTextColor(P4gTheme.YELLOW); warning.setTextSize(13); root.addView(warning);
+        TextView warning=new TextView(this); warning.setText("Analisis menghasilkan source C. Saat Play dipilih, TinyCC akan mengompilasi source ke memori ARM64 dan runtime akan mencoba menjalankan module_start. Dukungan modul dinamis, sebagian HLE, dan grafis masih dalam pengembangan."); warning.setTextColor(P4gTheme.YELLOW); warning.setTextSize(13); root.addView(warning);
         startButton=new Button(this); P4gTheme.button(startButton,true); startButton.setAllCaps(false); startButton.setText("Mulai analisis & recompilasi"); startButton.setEnabled(libraryReady);
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(50)); bp.topMargin=dp(22); root.addView(startButton,bp);
         resolveButton=new Button(this); P4gTheme.button(resolveButton,false); resolveButton.setAllCaps(false);
@@ -87,7 +87,7 @@ public class VitaRecompActivity extends Activity {
             );
             String summary=result.summary()+"\n\nManifest: "+new File(output,"modules.tsv").getAbsolutePath()+
                 "\nOutput: "+output.getAbsolutePath()+
-                "\nCatatan: source C belum dikompilasi menjadi library Android dan belum dijalankan.";
+                "\nCatatan: source akan dikompilasi on-device saat Play; hasil analisis ini belum berarti game sudah playable.";
             writeResult(analysis,"STATUS=BATCH_SOURCE_GENERATED\n"+summary+"\n");
             VitaGameInstaller.log(this,"INFO","RECOMP_BATCH_OK modules="+result.total+
                 " analyzed="+result.analyzed+" skipped="+result.skipped+" failed="+result.failed+
