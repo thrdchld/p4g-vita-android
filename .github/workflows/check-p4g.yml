@@ -38,6 +38,8 @@ jobs:
         run: python3 tests/test_app_flow.py
       - name: Test Vita VPK import and progress
         run: python3 tests/test_vita_import.py
+      - name: Test Vita batch module analysis
+        run: python3 tests/test_vita_batch_analyzer.py
       - name: Test native helpers
         shell: bash
         run: |
