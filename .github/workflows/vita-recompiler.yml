@@ -10,7 +10,9 @@ on:
       - 'README.md'
       - 'tests/synthetic/**'
       - 'vita/**'
-      - 'games/p4g/java/io/github/p4grecomp/VitaRecompActivity.java'
+      - 'games/p4g/java/**'
+      - 'tests/test_vita_batch_analyzer.py'
+      - 'tests/java/VitaBatchAnalyzerTest.java'
 
 permissions:
   contents: read
@@ -82,6 +84,9 @@ jobs:
         run: |
           ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
             --output-on-failure --no-tests=error
+
+      - name: Test app-side batch analysis of all Vita modules
+        run: python3 tests/test_vita_batch_analyzer.py
 
       - name: Test synthetic Vita ELF loading and module metadata
         run: |
