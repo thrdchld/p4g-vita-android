@@ -31,7 +31,7 @@ public final class VitaBatchAnalyzerTest {
                 } else if(cmd.equals("extract")) {
                     writeSyntheticElf(new File(a[2]));
                 } else if(cmd.equals("emit")) {
-                    write(new File(a[2]),"/* generated C */\n#include <stdint.h>\nvoid vita_func_81000000(void);\nvoid vita_func_81000000(void) { r0 = 1; }\nvoid vita_hle_test(void) { }\n");
+                    write(new File(a[2]),"/* generated C */\n#include <stdint.h>\nvoid vita_func_81000000(void);\nvoid vita_func_81000000(void) {\nr0 = 1;\n}\nvoid vita_hle_test(void) { }\n");
                     try(FileWriter w=new FileWriter(log,true)){w.write("trapped       3  (0.1%)\n");}
                 } else if(cmd.equals("discover")) {
                     try(FileWriter w=new FileWriter(log,true)){
