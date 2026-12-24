@@ -29,9 +29,14 @@ void vita_hle_thread_reset(void);
 #endif
 }
 
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
+#include <new>
+#include <pthread.h>
+#include <string>
 #include <sys/sysinfo.h>
 #include <unistd.h>
 
@@ -43,6 +48,9 @@ constexpr uint32_t kGuestHeapBytes = 256u * 1024u * 1024u;
 constexpr uint32_t kGuestStackBytes = 8u * 1024u * 1024u;
 constexpr uint64_t kGuestPageMask = 0xFFFu;
 bool g_guest_memory_ready = false;
+std::atomic<bool> g_module_load_running{false};
+pthread_t g_module_load_thread{};
+bool g_module_load_thread_started = false;
 
 void log_device_profile() {
     const long cpu_count = sysconf(_SC_NPROCESSORS_ONLN);
@@ -220,20 +228,15 @@ bool is_arm_elf32(const char* path) {
            machine == 40;
 }
 
-void try_load_local_module(ANativeActivity* activity) {
+void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     if (g_guest_memory_ready) {
         __android_log_print(ANDROID_LOG_WARN, kTag,
             "A previous Vita guest runtime still owns memory; refusing a duplicate load.");
         return;
     }
-    if (!activity) return;
-
-    // externalDataPath is the user-accessible app-specific files directory
-    // documented for adb push. Fall back to internalDataPath if necessary.
-    const char* roots[] = {
-        activity->externalDataPath,
-        activity->internalDataPath
-    };
+    // Paths are copied from ANativeActivity before the loader is moved off the
+    // UI thread. The worker must not retain an Activity pointer past onCreate.
+    const char* roots[] = { externalRoot, internalRoot };
     char path[1024] = {};
     bool found = false;
     const char* relative_paths[] = {
@@ -354,6 +357,62 @@ void try_load_local_module(ANativeActivity* activity) {
 #endif
 }
 
+struct ModuleLoadContext {
+    std::string externalRoot;
+    std::string internalRoot;
+};
+
+void* module_load_worker(void* opaque) {
+    std::unique_ptr<ModuleLoadContext> context(
+        static_cast<ModuleLoadContext*>(opaque));
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "MODULE_LOADER_THREAD_START: ELF mapping and module_start run off the UI thread.");
+    try_load_local_module(context->externalRoot.c_str(),
+                          context->internalRoot.c_str());
+    g_module_load_running.store(false, std::memory_order_release);
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "MODULE_LOADER_THREAD_END: local module initialization returned.");
+    return nullptr;
+}
+
+void start_module_loader(ANativeActivity* activity) {
+    if (!activity) return;
+    if (g_module_load_thread_started &&
+        !g_module_load_running.load(std::memory_order_acquire)) {
+        pthread_join(g_module_load_thread, nullptr);
+        g_module_load_thread_started = false;
+    }
+    bool expected = false;
+    if (!g_module_load_running.compare_exchange_strong(
+            expected, true, std::memory_order_acq_rel)) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "A Vita module loader is already active; duplicate start skipped.");
+        return;
+    }
+    auto* context = new (std::nothrow) ModuleLoadContext{
+        activity->externalDataPath ? activity->externalDataPath : "",
+        activity->internalDataPath ? activity->internalDataPath : ""
+    };
+    if (!context) {
+        g_module_load_running.store(false, std::memory_order_release);
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Could not allocate module-loader context.");
+        return;
+    }
+    const int rc = pthread_create(&g_module_load_thread, nullptr,
+                                  module_load_worker, context);
+    if (rc != 0) {
+        delete context;
+        g_module_load_running.store(false, std::memory_order_release);
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Could not start module-loader worker: pthread_create rc=%d.", rc);
+        return;
+    }
+    g_module_load_thread_started = true;
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Module loading scheduled on a worker; NativeActivity UI thread is free.");
+}
+
 void on_start(ANativeActivity*) {
     __android_log_print(ANDROID_LOG_INFO, kTag, "NativeActivity started.");
 }
@@ -371,7 +430,16 @@ void on_stop(ANativeActivity*) {
 }
 
 void on_destroy(ANativeActivity*) {
-    if (g_guest_memory_ready) {
+    const bool loaderRunning =
+        g_module_load_running.load(std::memory_order_acquire);
+    if (g_module_load_thread_started && !loaderRunning) {
+        pthread_join(g_module_load_thread, nullptr);
+        g_module_load_thread_started = false;
+    }
+    if (loaderRunning) {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "Vita module initialization is still running; guest memory is retained to avoid use-after-free.");
+    } else if (g_guest_memory_ready) {
         if (vita_hle_thread_has_active_workers()) {
             __android_log_print(ANDROID_LOG_WARN, kTag,
                 "Guest workers are still active; retaining guest memory to avoid use-after-free. Force-stop the app to terminate them.");
@@ -432,7 +500,7 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "SYNTHETIC_ONLY: local game ELF loading is intentionally disabled in this CI APK.");
 #else
-    try_load_local_module(activity);
+    start_module_loader(activity);
 #endif
 }
 
