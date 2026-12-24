@@ -57,7 +57,7 @@ final class VitaRecompSourceSplitter {
                     partOut = openPart(parts, prefix, chunkIndex);
                     partOut.write(line);
                     partOut.newLine();
-                    depth = lex.scan(line);
+                    depth += lex.scan(line);
                     if (depth == 0) {
                         functions++;
                         chunkFunctions++;
@@ -73,7 +73,7 @@ final class VitaRecompSourceSplitter {
                 if (depth > 0) {
                     partOut.write(line);
                     partOut.newLine();
-                    depth = lex.scan(line);
+                    depth += lex.scan(line);
                     if (depth == 0) {
                         functions++;
                         chunkFunctions++;
@@ -93,7 +93,7 @@ final class VitaRecompSourceSplitter {
                     }
                     partOut.write(line);
                     partOut.newLine();
-                    depth = lex.scan(line);
+                    depth += lex.scan(line);
                     if (depth == 0) {
                         functions++;
                         chunkFunctions++;
