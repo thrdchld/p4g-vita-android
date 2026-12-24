@@ -125,7 +125,7 @@ jobs:
                       raise SystemExit(f"Missing required TCC asset: {required}")
               if not any(name.startswith("tcc/android-target-include/") for name in names):
                   raise SystemExit("Missing Android target sysroot headers")
-              if "tcc/include/" not in "\\n".join(names):
+              if not any(name.startswith("tcc/include/") for name in names):
                   raise SystemExit("Missing TinyCC include directory")
               print(f"PASS: TinyCC sysroot archive has {len(entries)} files / {total} uncompressed bytes.")
           PY
