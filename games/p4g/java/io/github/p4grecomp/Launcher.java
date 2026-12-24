@@ -1,6 +1,7 @@
 package io.github.p4grecomp;
 
 import android.app.Activity;
+import android.app.ProgressDialog;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -81,6 +82,7 @@ public class Launcher extends Activity {
     final Map<String, String> config = new LinkedHashMap<>();
     TextView status;
     Button play;
+    boolean preparingVita;
     static final int PICK_ZIP = 1, PICK_FOLDER = 2, PICK_GAME = 3, PICK_KEYS = 4, PREPARE = 6, PICK_CPK = 7,
             PICK_DRIVER = 8, PICK_UPDATE = 9;
 
@@ -435,9 +437,13 @@ public class Launcher extends Activity {
         boolean hasExecutable=false, vitaRuntimeReady=false;
         try{
             hasExecutable=VitaGameInstaller.mainExecutable(this)!=null;
-            File analyzedElf=new File(VitaGameInstaller.analysisDir(this),"latest/eboot.elf");
+            File analysisLatest=new File(VitaGameInstaller.analysisDir(this),"latest");
+            File analyzedElf=new File(analysisLatest,"eboot.elf");
+            File generatedSource=new File(analysisLatest,"recomp_funcs.c");
+            File moduleConfig=new File(analysisLatest,"vita_module_config.h");
             File nativeHost=new File(getApplicationInfo().nativeLibraryDir,"libp4g.so");
-            vitaRuntimeReady=VitaGameInstaller.installed(this)&&analyzedElf.isFile()&&nativeHost.isFile();
+            vitaRuntimeReady=VitaGameInstaller.installed(this)&&analyzedElf.isFile()
+                    &&generatedSource.isFile()&&moduleConfig.isFile()&&nativeHost.isFile();
         }catch(Exception ignored){}
         Button recomp=new Button(this);P4gTheme.button(recomp,true);recomp.setAllCaps(false);
         recomp.setText(t("Analizar y recompilar","Analyze & recompile"));recomp.setEnabled(hasExecutable);
@@ -446,7 +452,7 @@ public class Launcher extends Activity {
         Button playVita=new Button(this);P4gTheme.button(playVita,vitaRuntimeReady);playVita.setAllCaps(false);
         playVita.setText(t("Iniciar Persona 4 Golden","Play Persona 4 Golden"));playVita.setEnabled(vitaRuntimeReady);
         LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,dp(50));vp.topMargin=dp(6);root.addView(playVita,vp);
-        playVita.setOnClickListener(v->startActivity(new Intent(this,GameActivity.class)));
+        playVita.setOnClickListener(v->prepareVitaAndLaunch());
         Button logs=new Button(this);P4gTheme.button(logs,false);logs.setAllCaps(false);logs.setText(t("Registros de diagnóstico","Diagnostic logs"));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.topMargin=dp(6);root.addView(logs,lp);
         logs.setOnClickListener(v->startActivity(new Intent(this,VitaLogsActivity.class)));
@@ -463,6 +469,37 @@ public class Launcher extends Activity {
     }
 
     boolean installingShaders;
+
+    private void prepareVitaAndLaunch() {
+        if (preparingVita || isFinishing() || isDestroyed()) return;
+        preparingVita = true;
+        ProgressDialog progress = ProgressDialog.show(this, "",
+                t("Menyiapkan source dan compiler Vita...", "Preparing Vita sources and compiler..."),
+                true, false);
+        Thread worker = new Thread(() -> {
+            Exception failure = null;
+            try {
+                File latest = new File(VitaGameInstaller.analysisDir(this), "latest");
+                VitaRecompSourceSplitter.ensureSplit(latest, 1000);
+                VitaTccAssets.install(this);
+            } catch (Exception error) {
+                failure = error;
+            }
+            final Exception result = failure;
+            runOnUiThread(() -> {
+                if (progress.isShowing()) progress.dismiss();
+                preparingVita = false;
+                if (isFinishing() || isDestroyed()) return;
+                if (result != null) {
+                    tell(t("Persiapan runtime gagal", "Vita runtime preparation failed"),
+                            String.valueOf(result.getMessage()));
+                    return;
+                }
+                startActivity(new Intent(this, GameActivity.class));
+            });
+        }, "p4g-vita-preparation");
+        worker.start();
+    }
 
     static String optionGroup(String key) {
         if (key.equals("NX_TRACE_PERF")) return "logs";
