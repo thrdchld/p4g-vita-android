@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <dirent.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #include <algorithm>
 #include <atomic>
@@ -31,7 +32,16 @@ constexpr int SCE_O_NBLOCK = 0x0004, SCE_O_NOWAIT = 0x8000;
 constexpr int SCE_O_APPEND = 0x100, SCE_O_CREAT = 0x200;
 constexpr int SCE_O_TRUNC = 0x400, SCE_O_EXCL = 0x800;
 struct Mount { fs::path root; bool writable; };
-struct VitaStat { uint32_t mode, attr; uint64_t size; uint8_t rest[72]; };
+struct VitaDateTime {
+    uint16_t year, month, day, hour, minute, second;
+    uint32_t microsecond;
+};
+struct VitaStat {
+    uint32_t mode, attr;
+    uint64_t size;
+    VitaDateTime ctime, atime, mtime;
+    uint32_t private_data[6];
+};
 struct VitaDirent { VitaStat stat; char name[256]; uint32_t private_data, dummy; };
 static_assert(sizeof(VitaStat)==0x58, "SceIoStat size");
 static_assert(sizeof(VitaDirent)==0x160, "SceIoDirent size");
@@ -89,12 +99,26 @@ std::shared_ptr<DirectoryHandle> get_directory(uint32_t uid){
     std::lock_guard<std::mutex> lock(g_mutex);auto it=g_directories.find(uid);
     return it==g_directories.end()?nullptr:it->second;
 }
+void fill_datetime(time_t value, VitaDateTime *out){
+    memset(out,0,sizeof(*out));
+    struct tm local{};
+    if(!localtime_r(&value,&local))return;
+    out->year=static_cast<uint16_t>(local.tm_year+1900);
+    out->month=static_cast<uint16_t>(local.tm_mon+1);
+    out->day=static_cast<uint16_t>(local.tm_mday);
+    out->hour=static_cast<uint16_t>(local.tm_hour);
+    out->minute=static_cast<uint16_t>(local.tm_min);
+    out->second=static_cast<uint16_t>(local.tm_sec);
+}
 void fill_stat(const struct stat &st, VitaStat *out){
     memset(out,0,sizeof(*out));
     out->mode=(S_ISDIR(st.st_mode)?0010000u:0020000u)|
               (static_cast<uint32_t>(st.st_mode)&0777u);
     out->attr=S_ISDIR(st.st_mode)?0x10u:0x20u;
     out->size=static_cast<uint64_t>(st.st_size);
+    fill_datetime(st.st_ctime,&out->ctime);
+    fill_datetime(st.st_atime,&out->atime);
+    fill_datetime(st.st_mtime,&out->mtime);
 }
 }
 extern "C" void vita_hle_io_init(const char *game_root,const char *data_root) {

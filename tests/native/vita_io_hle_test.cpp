@@ -84,6 +84,7 @@ int main(){
  guest_string(PATH,"ux0:/data/PCSE00120/subdir");
  r0=PATH;r1=STAT;vita_hle_sceIoGetstat();assert(r0==0);
  uint32_t mode=0;memcpy(&mode,vita_mem_ptr(STAT,4),4);assert((mode&0010000u)!=0);
+ uint16_t year=0;memcpy(&year,vita_mem_ptr(STAT+16,2),2);assert(year>=2025);
  guest_string(PATH,"ux0:/data/PCSE00120/save.bin");
  guest_string(PATH+0x80,"ux0:/data/PCSE00120/save-renamed.bin");
  r0=PATH;r1=PATH+0x80;vita_hle_sceIoRename();assert(r0==0);
