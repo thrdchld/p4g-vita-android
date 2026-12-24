@@ -1,54 +1,75 @@
 # Persona 4 Golden — Vita to Android (experimental)
 
-This repository is an experimental effort to investigate a **native Android port of the PlayStation Vita version** of Persona 4 Golden, using static recompilation and GitHub Actions as the build machine.
+This repository is an experimental effort to run the **PlayStation Vita release**
+of Persona 4 Golden on Android through ARMv7/Thumb-2 static recompilation.
 
-**It is not a playable Vita port yet.** The repository was forked from [nxdevxz/p4g-android](https://github.com/nxdevxz/p4g-android), which targets the Nintendo Switch release. The inherited Switch implementation remains as legacy/reference code; its AArch64 NCE and NVN runtime is not the Vita implementation.
+**It is not a playable port yet.** The inherited Android project targets the
+Nintendo Switch release. Its NVN/NCE runtime is legacy/reference code, not the
+Vita implementation.
 
 ## Architecture
 
-The Vita uses an ARMv7-A / Thumb-2 guest CPU. The intended Android pipeline is:
-
 ```
-Vita ARMv7 / Thumb-2 code
-        -> static recompilation to C
+Vita ARMv7-A / Thumb-2 ELF
+        -> armrecomp static translation
+        -> generated C + Vita import symbols
         -> Android NDK / Clang
-        -> native Android ARM64 (arm64-v8a)
+        -> ARM64 shared library in the original P4G app
 ```
 
-The guest instruction set and Android host ABI are different concerns. A 64-bit Android device should run the generated native code as an `arm64-v8a` application; changing the app to `armeabi-v7a` is not the solution to guest ARMv7 instructions.
+The Android app remains `io.github.p4grecomp`. It is not necessary or correct
+to install the separate synthetic NativeActivity test package.
 
-The initial recompiler foundation uses the external [vitarecomp](https://github.com/sp00nznet/vitarecomp) toolkit at a pinned revision. CI fetches it at a fixed commit and builds the runtime as part of the Android host.
+## Implemented foundation
 
-## Current status
+- [x] VPK import, safe extraction, executable discovery and module inventory.
+- [x] Sequential analysis of the main executable and inventoried `.suprx` /
+  `.elf` modules, with per-module source trees and `modules.tsv`.
+- [x] Pinned `sp00nznet/vitarecomp` integration and VitaSDK 3.60 NID database.
+- [x] Named import generation and HLE-first static link order, so implemented
+  runtime functions take precedence over fallback trap stubs.
+- [x] Recovery of NID names from an existing analysis without repeating
+  `cover`, `discover`, or `emit`.
+- [x] ELF module metadata extraction: `module_start` and `.init_array`.
+- [x] Android host path for guest PT_LOAD mapping, 48 MiB heap, 4 MiB stack,
+  SceLibc allocator initialization, static constructors and `module_start`.
+- [x] Private build path that compiles local generated C into `libp4g.so` in
+  the **original P4G launcher package**.
+- [x] Synthetic CI coverage for ARM/Thumb dispatch, module packaging and HLE
+  symbol precedence.
 
-- [x] Pinned ARMv7/Thumb-2 recompiler build and upstream synthetic tests in GitHub Actions.
-- [x] Synthetic ARM/Thumb → C host execution and Android ARM64 cross-compilation test.
-- [x] Isolated Android ARM64 NativeActivity host linked to the Vita runtime.
-- [x] Native host maps PT_LOAD segments from a local decrypted ARM ELF into guest memory.
-- [x] Synthetic ELF loader test verifies segment bytes and zero-filled BSS.
-- [x] Android host embeds and invokes generated synthetic Thumb code (`r0 = 42`) at startup.
-- [x] Package a debug APK containing the synthetic execution smoke test.
-- [ ] Install the APK and verify the execution log on a physical device.
-- [x] Analyze the main executable and every inventoried `.suprx` / `.elf` module sequentially on-device; emit a per-module source tree and TSV manifest (new batch pipeline, pending physical-device rerun).\n- [ ] Compile generated P4G modules into ARM64 shared objects and integrate a relocatable module loader.\n- [ ] Implement Vita module startup, HLE, and GXM rendering.
-- [ ] Establish Persona 4 Golden compatibility.
+## Not implemented or not validated yet
 
-The original P4G app now batch-analyzes the main executable first, then every inventoried `.suprx` and `.elf` candidate. Each accepted module receives its own `cover`, `funcs`, `discover`, and `emit` pass; encrypted SELF modules are recorded and skipped. Outputs stay in app-private storage under `vita/analysis/latest/`, with `modules.tsv` and a combined diagnostic log. This is still source generation, not a P4G runtime: generated game C is not yet compiled into an Android library or executed. The separate NativeActivity remains a synthetic/runtime research host and is not the APK users should install.
+- Real P4G-generated C has not yet been compiled and booted on the target tablet.
+- The current host handles the main executable path; full multi-module loading,
+  Vita relocation support and broad firmware/HLE coverage remain incomplete.
+- SceKernel thread/synchronization services, GXM rendering, audio, controller,
+  touch and lifecycle behavior are not complete.
+- No physical-device boot or gameplay test has established compatibility.
 
-## Important boundaries
+A successful C translation, Android link, ELF load, or synthetic smoke test is
+not proof that Persona 4 Golden is playable. The first real boot may stop at an
+unsupported instruction or firmware import. That trap and its surrounding log
+will define the next implementation task.
 
-- The Vita CPU recompiler, Android host, and game-specific HLE/GXM runtime are separate workstreams.
-- The inherited Switch NVN/Vulkan runtime and Vita3K-derived shader experiment are not evidence of Vita CPU recompilation.
-- The upstream recompiler does not decrypt retail NoNpDrm executables or derive keys. This project will not implement key extraction or decryption bypasses.
-- Public CI uses synthetic fixtures only. Game dumps, keys, generated game code, and game-derived assets must remain local and must never be uploaded as workflow artifacts.
+## Build and data boundaries
 
-## Development plan
+Public CI uses synthetic fixtures only. P4G dumps, keys, generated game C,
+import stubs and APKs containing game-derived code must remain private and must
+not be uploaded to this repository or its Actions artifacts.
 
-See [docs/VITA-ANDROID-ROADMAP.md](docs/VITA-ANDROID-ROADMAP.md) for architecture, limitations, and staged milestones.
-
-See [vita/README.md](vita/README.md) for host build instructions and the local ELF loading boundary.
+See [vita/README.md](vita/README.md) for the original-launcher build path and
+the existing-analysis import resolver. See
+[docs/VITA-ANDROID-ROADMAP.md](docs/VITA-ANDROID-ROADMAP.md) for the staged
+technical roadmap.
 
 ## License and attribution
 
-The inherited source retains its original license and third-party notices. The external `vitarecomp` dependency retains its own repository and license; it is fetched at a fixed commit for CI. Do not assume that all code in this repository has one uniform license.
+The inherited source retains its original license and third-party notices.
+The external `vitarecomp` dependency retains its own license and is fetched at
+a fixed commit. VitaSDK's NID database is MIT-licensed. Do not assume that all
+code in this repository has one uniform license.
 
-Persona 4 Golden, its characters, assets, and trademarks belong to their respective rights holders. This is an unofficial project and is not affiliated with or endorsed by ATLUS, SEGA, Sony, or Nintendo.
+Persona 4 Golden, its characters, assets and trademarks belong to their
+respective rights holders. This is an unofficial project and is not affiliated
+with or endorsed by ATLUS, SEGA, Sony or Nintendo.
