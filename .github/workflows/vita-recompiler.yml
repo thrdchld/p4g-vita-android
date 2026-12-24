@@ -117,6 +117,12 @@ jobs:
             "$RUNNER_TEMP/tcc-host-build/libtcc.a" -ldl -lpthread -lm \
             -o "$RUNNER_TEMP/tcc-jit-smoke"
           "$RUNNER_TEMP/tcc-jit-smoke"
+          cc -std=c11 -Wall -Wextra -Werror \
+            -I "$RUNNER_TEMP/tinycc" -I "$RUNNER_TEMP/tcc-host-build" \
+            tests/native/tcc_object_link_smoke.c \
+            "$RUNNER_TEMP/tcc-host-build/libtcc.a" -ldl -lpthread -lm \
+            -o "$RUNNER_TEMP/tcc-object-link-smoke"
+          "$RUNNER_TEMP/tcc-object-link-smoke"
           ndk="$ANDROID_HOME/ndk/28.2.13676358"
           host="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
           cat > "$RUNNER_TEMP/tcc-android.ini" <<EOF
