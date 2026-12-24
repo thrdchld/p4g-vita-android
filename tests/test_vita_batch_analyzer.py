@@ -23,8 +23,10 @@ def main() -> int:
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaModuleConfig.java"),
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaModuleSymbols.java"),
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaBatchAnalyzer.java"),
+            str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaRecompSourceSplitter.java"),
             str(ROOT / "games/p4g/java/io/github/p4grecomp/VitaImportResolver.java"),
             str(ROOT / "tests/java/VitaBatchAnalyzerTest.java"),
+            str(ROOT / "tests/java/VitaRecompSourceSplitterTest.java"),
             str(ROOT / "tests/java/VitaImportResolverTest.java"),
             str(ROOT / "tests/VitaModuleConfigTest.java"),
             str(ROOT / "tests/VitaModuleSymbolsTest.java"),
@@ -33,6 +35,8 @@ def main() -> int:
         classes.mkdir()
         subprocess.run(["javac", "--release", "8", "-encoding", "UTF-8",
                         "-d", str(classes), *sources], check=True)
+        subprocess.run(["java", "-cp", str(classes),
+                        "io.github.p4grecomp.VitaRecompSourceSplitterTest"], check=True)
         subprocess.run(["java", "-cp", str(classes),
                         "io.github.p4grecomp.VitaBatchAnalyzerTest",
                         str(tmp / "game"), str(tmp / "analysis")], check=True)

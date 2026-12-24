@@ -134,6 +134,7 @@ final class VitaBatchAnalyzer {
                     if (rc != 0 || !generated.isFile() || generated.length() == 0)
                         throw new IOException("emit gagal atau source C kosong, exit=" + rc);
                     VitaModuleConfig.write(elf, moduleOut);
+                    VitaRecompSourceSplitter.split(moduleOut, 1000);
                     try {
                         VitaModuleSymbols.write(elf, moduleOut);
                     } catch (IOException symbolError) {

@@ -31,7 +31,7 @@ public final class VitaBatchAnalyzerTest {
                 } else if(cmd.equals("extract")) {
                     writeSyntheticElf(new File(a[2]));
                 } else if(cmd.equals("emit")) {
-                    write(new File(a[2]),"/* generated C */");
+                    write(new File(a[2]),"/* generated C */\\n#include <stdint.h>\\nvoid vita_func_81000000(void);\\nvoid vita_func_81000000(void) { r0 = 1; }\\nvoid vita_hle_test(void) { }\\n");
                     try(FileWriter w=new FileWriter(log,true)){w.write("trapped       3  (0.1%)\n");}
                 } else if(cmd.equals("discover")) {
                     try(FileWriter w=new FileWriter(log,true)){
@@ -48,6 +48,8 @@ public final class VitaBatchAnalyzerTest {
         check(result.mainFunctions==12,"function metric "+result.mainFunctions);
         check(result.mainTrapped==3,"trap metric "+result.mainTrapped);
         check(new File(out,"recomp_funcs.c").isFile(),"main output missing");
+        check(new File(out,"recomp_funcs_parts/recomp_funcs_000.c").isFile(),"main source was not split");
+        check(new File(out,"recomp_funcs_dispatch.c").isFile(),"dispatch source missing");
         check(new File(out,"modules.tsv").isFile(),"manifest missing");
         check(new File(out,"vita_imports.tsv").isFile(),"main Vita import inventory missing");
         check(new File(out,"vita_exports.tsv").isFile(),"main Vita export inventory missing");
