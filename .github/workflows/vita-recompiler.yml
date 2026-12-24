@@ -156,6 +156,10 @@ jobs:
               vita_trap_import(0x81000080u, 0xDEADBEEFu, "synthetic-link-order-fallback");
           }
           C
+          cat > "$RUNNER_TEMP/synthetic-module/imports.tsv" <<'TSV'
+          module_path	module_name	library	function	symbol	stub_address	nid
+          .	synthetic	SceLibc	malloc	vita_hle_malloc	0x81000080	0xDEADBEEF
+          TSV
 
       - name: Build Android host with generated module and dispatch
         shell: bash
