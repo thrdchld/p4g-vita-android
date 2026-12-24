@@ -27,6 +27,7 @@ extern "C" void vita_hle__sceKernelCreateMutex(void);
 extern "C" void vita_hle__sceKernelLockMutex(void);
 extern "C" void vita_hle__sceKernelCreateEventFlag(void);
 extern "C" void vita_hle__sceKernelPollEventFlag(void);
+extern "C" void vita_hle__sceKernelGetThreadInfo(void);
 
 struct GuestCpuContext {
     uint32_t r[13], sp, lr;
@@ -190,9 +191,9 @@ static uint32_t createThread(uint32_t entry,int priority,uint32_t stackSize,
         uint32_t count=available<31u?available:31u;
         for(uint32_t i=0;i<count;i++) {
             t->name[i]=static_cast<char>(vita_read8(namePointer+i));
-            if(t->name[i]=='\\0')break;
+            if(t->name[i]=='\0')break;
         }
-        t->name[31]='\\0';
+        t->name[31]='\0';
     }
     memset(&t->context,0,sizeof(t->context));t->context.sp=(stackBase+stackSize-16u)&~0xFu;t->context.lr=0;
     __android_log_print(ANDROID_LOG_INFO,HLE_TAG,"THREAD_CREATE id=%d entry=0x%08X stack=0x%08X+%u priority=0x%X",t->id,entry,stackBase,stackSize,priority);
