@@ -63,23 +63,13 @@ int main(void) {
     if (tcc_set_options(link, "-nostdlib") == 0 &&
         tcc_set_output_type(link, TCC_OUTPUT_MEMORY) == 0) {
         tcc_set_linker_resolve_func(link, NULL, resolve_host);
+        if (tcc_add_file(link, first) == 0 &&
+            tcc_add_file(link, second) == 0 &&
+            tcc_relocate(link) == 0) {
+            int (*entry)(void) = (int (*)(void))tcc_get_symbol(link, "p4g_object_part_b");
+            if (entry && entry() == 42) result = 0;
+        }
     }
-    if (tcc_add_file(link, first) == 0 &&
-        tcc_add_file(link, second) == 0 &&
-        tcc_relocate(link) == 0) {
-        int (*entry)(void) = (int (*)(void))tcc_get_symbol(link, "p4g_object_part_b");
-        if (entry && entry() == 42) result = 0;
-    }
-    /*
-    if (tcc_set_options(link, "-nostdlib") == 0 &&
-        tcc_set_output_type(link, TCC_OUTPUT_MEMORY) == 0 &&
-        tcc_add_file(link, first) == 0 &&
-        tcc_add_file(link, second) == 0 &&
-        tcc_relocate(link) == 0) {
-        int (*entry)(void) = (int (*)(void))tcc_get_symbol(link, "p4g_object_part_b");
-        if (entry && entry() == 42) result = 0;
-    }
-    */
     tcc_delete(link);
     unlink(first); unlink(second); rmdir(directory);
     if (result == 0) puts("PASS: TinyCC compiles bounded object units and links cross-unit calls in memory.");
