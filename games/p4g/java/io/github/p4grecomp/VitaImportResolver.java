@@ -242,6 +242,10 @@ final class VitaImportResolver {
             out.write(value);
         }
     }
+    private static void progress(Progress progress, int percent, String detail) {
+        if (progress != null) progress.update(percent, detail);
+    }
+
     private static String safeName(String name) {
         String value = name.replaceAll("[^A-Za-z0-9._-]", "_");
         return value.length() > 64 ? value.substring(value.length() - 64) : value;
