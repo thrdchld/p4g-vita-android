@@ -56,6 +56,11 @@ target_compile_options(vita_android_host PRIVATE
 # Keep all three diagnostic entry points in the APK even when a synthetic
 # module does not exercise every trap category (linker section GC is enabled).
 target_link_options(vita_android_host PRIVATE
+    # The in-process TCC linker resolves Vita runtime and HLE names at run time.
+    # Keep these global symbols available to dlsym rather than letting section GC
+    # discard functions that are only referenced by generated C at run time.
+    "LINKER:--no-gc-sections"
+    "LINKER:--undefined=vita_dispatch_init"
     "LINKER:--undefined=vita_trap_unimpl"
     "LINKER:--undefined=vita_trap_indirect"
     "LINKER:--undefined=vita_trap_import"
