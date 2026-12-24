@@ -79,39 +79,7 @@ jobs:
           test -s "$tool"
           echo "Built ARMv7/Thumb-2 tool: $tool"
 
-      - name: Build Vita Android NativeActivity host with runtime
-        shell: bash
-        run: |
-          set -euo pipefail
-          ndk="$ANDROID_HOME/ndk/28.2.13676358"
-          cmake -S vita -B "$RUNNER_TEMP/vita-android-host" \
-            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
-            -DVITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$RUNNER_TEMP/vita-android-host" --target vita_android_host --parallel 2
-          so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"
-          readelf -h "$so" | grep -q 'AArch64'
-          nm -D --defined-only "$so" | grep -q 'ANativeActivity_onCreate'
-          nm -D "$so" | grep -q 'vita_probe_elf'
-          echo "PASS: Android ARM64 host links the Vita runtime and ELF loader"
-
-      - name: Package and verify minimal NativeActivity APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"
-          bash vita/android/build_apk.sh "$so" "$RUNNER_TEMP/vita-android-host.apk"
-
-      - name: Upload minimal host APK for physical-device smoke test
-        uses: actions/upload-artifact@v4
-        with:
-          name: vita-android-host-debug-apk
-          path: ${{ runner.temp }}/vita-android-host.apk
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Prove synthetic recompilation and Android ARM64 output
+      - name: Generate and verify synthetic Thumb function
         shell: bash
         run: |
           set -euo pipefail
@@ -120,3 +88,39 @@ jobs:
           test -x "$clang"
           python3 tests/synthetic/test_synthetic_emit.py \
             "$tool" "$RUNNER_TEMP/vitarecomp" "$RUNNER_TEMP/synthetic-emit" "$clang"
+          test -s "$RUNNER_TEMP/synthetic-emit/synthetic-recomp.c"
+
+      - name: Build Android host with generated guest function
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          generated="$RUNNER_TEMP/synthetic-emit/synthetic-recomp.c"
+          cmake -S vita -B "$RUNNER_TEMP/vita-android-host" \
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DVITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
+            -DVITA_SYNTHETIC_RECOMP_SOURCE="$generated" \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/vita-android-host" --target vita_android_host --parallel 2
+          so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"
+          readelf -h "$so" | grep -q 'AArch64'
+          nm -D --defined-only "$so" | grep -q 'ANativeActivity_onCreate'
+          nm "$so" | grep -q 'vita_func_81000080'
+          nm -D "$so" | grep -q 'vita_probe_elf'
+          echo "PASS: Android ARM64 host contains generated Vita Thumb function and runtime"
+
+      - name: Package and verify synthetic execution smoke-test APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"
+          bash vita/android/build_apk.sh "$so" "$RUNNER_TEMP/vita-android-host.apk"
+
+      - name: Upload synthetic execution smoke-test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vita-android-synthetic-smoke-debug-apk
+          path: ${{ runner.temp }}/vita-android-host.apk
+          if-no-files-found: error
+          retention-days: 7

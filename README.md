@@ -23,24 +23,23 @@ The initial recompiler foundation uses the external [vitarecomp](https://github.
 
 - [x] Pinned ARMv7/Thumb-2 recompiler build and upstream synthetic tests in GitHub Actions.
 - [x] Synthetic ARM/Thumb → C host execution and Android ARM64 cross-compilation test.
-- [x] Isolated Android ARM64 NativeActivity host.
-- [x] Android host links the pinned Vita runtime.
-- [x] Native host can map PT_LOAD segments from a local decrypted ARM ELF into guest memory.
+- [x] Isolated Android ARM64 NativeActivity host linked to the Vita runtime.
+- [x] Native host maps PT_LOAD segments from a local decrypted ARM ELF into guest memory.
 - [x] Synthetic ELF loader test verifies segment bytes and zero-filled BSS.
-- [x] Package and verify a minimal NativeActivity APK in CI.
-- [ ] Install the APK and verify it on a physical device.
-- [ ] Execute recompiled guest code inside the Android host.
+- [x] Android host embeds and invokes generated synthetic Thumb code (`r0 = 42`) at startup.
+- [x] Package a debug APK containing the synthetic execution smoke test.
+- [ ] Install the APK and verify the execution log on a physical device.
 - [ ] Implement Vita module startup, HLE, and GXM rendering.
 - [ ] Establish Persona 4 Golden compatibility.
 
-The Android host looks for a locally supplied ARM ELF at its app-private path `vita/eboot.elf`. It only maps the ELF segments into guest memory. It does not execute the module, handle encrypted SELF/NoNpDrm input, or boot the game.
+The Android host looks for a locally supplied ARM ELF at its app-private path `vita/eboot.elf`. It only maps the ELF segments into guest memory. It does not execute that local module, handle encrypted SELF/NoNpDrm input, or boot the game. The only code executed at startup is the deliberately small synthetic test function.
 
 ## Important boundaries
 
 - The Vita CPU recompiler, Android host, and game-specific HLE/GXM runtime are separate workstreams.
 - The inherited Switch NVN/Vulkan runtime and Vita3K-derived shader experiment are not evidence of Vita CPU recompilation.
 - The upstream recompiler does not decrypt retail NoNpDrm executables or derive keys. This project will not implement key extraction or decryption bypasses.
-- Public CI uses synthetic fixtures only. Game dumps, keys, generated code, and game-derived assets must remain local and must never be uploaded as workflow artifacts.
+- Public CI uses synthetic fixtures only. Game dumps, keys, generated game code, and game-derived assets must remain local and must never be uploaded as workflow artifacts.
 
 ## Development plan
 

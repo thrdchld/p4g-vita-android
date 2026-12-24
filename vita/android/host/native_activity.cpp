@@ -2,19 +2,37 @@
 #include <android/native_activity.h>
 
 extern "C" {
+#include "vitarecomp/cpu.h"
 #include "vitarecomp/loader.h"
 #include "vitarecomp/mem.h"
+void vita_func_81000080(void);
 }
 
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 
 namespace {
 
 constexpr char kTag[] = "VitaAndroidHost";
 constexpr uint32_t kMaxGuestMemory = 256u * 1024u * 1024u;
 bool g_guest_memory_ready = false;
+
+void run_synthetic_recomp_smoke() {
+#ifdef VITA_SYNTHETIC_SMOKE
+    r0 = 0;
+    vita_func_81000080();
+    if (r0 == 42) {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "PASS: recompiled Vita Thumb function executed in Android host (r0=42).");
+    } else {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "FAIL: recompiled Vita Thumb function returned r0=%u, expected 42.", r0);
+    }
+#else
+    __android_log_print(ANDROID_LOG_WARN, kTag,
+        "Synthetic execution smoke test is not included in this build.");
+#endif
+}
 
 bool is_arm_elf32(const char* path) {
     FILE* file = std::fopen(path, "rb");
@@ -152,5 +170,6 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
 
     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Vita Android host shell loaded (arm64-v8a).");
+    run_synthetic_recomp_smoke();
     try_load_local_module(activity);
 }

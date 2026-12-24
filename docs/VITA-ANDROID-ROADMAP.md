@@ -36,23 +36,23 @@ The first integration uses [sp00nznet/vitarecomp](https://github.com/sp00nznet/v
 
 Pinned revision: `6ed4a5c59045706292c8ec03dfe5207ecc4033a4`.
 
-CI fetches and builds that revision, runs its synthetic tests, emits a small Thumb function to C, executes the generated function on the host, and cross-compiles it for Android ARM64.
+CI fetches and builds that revision, runs its synthetic tests, emits a small Thumb function to C, executes the generated function on the CI host, and cross-compiles it for Android ARM64.
 
 ## Runtime and loader integration
 
-The Android NativeActivity now links the pinned `vitarecomp` runtime. On startup it checks the app-private path `<internalDataPath>/vita/eboot.elf` for a **locally supplied, already decrypted ELF32 little-endian ARM module**.
+The Android NativeActivity links the pinned `vitarecomp` runtime. Its debug smoke-test APK also contains a generated synthetic Thumb function. On application startup, NativeActivity calls that generated function and checks that it returns `r0 = 42`. This is a real call into generated C code inside the Android shared library, not a guest module boot.
 
-If a valid ARM ELF is present, the host probes its PT_LOAD segment range, refuses spans above 256 MiB, reserves guest memory, and copies the ELF segments into that memory. The runtime zero-fills each segment's BSS tail. Guest memory is released when the activity is destroyed.
+The host also checks the app-private path `<internalDataPath>/vita/eboot.elf` for a **locally supplied, already decrypted ELF32 little-endian ARM module**. If valid, it probes PT_LOAD segments, refuses spans above 256 MiB, reserves guest memory, and copies the segments into that memory. BSS tails are zero-filled and guest memory is released when the activity is destroyed.
 
-The loader currently does **not** execute the module, relocate imports, start `module_start`, provide Vita kernel services, or support encrypted SELF/NoNpDrm input. A successful segment load is not evidence that P4G can boot.
+The local ELF module is still **not executed**. There is no relocation/import resolution, `module_start` call, Vita kernel/HLE implementation, or GXM renderer. A successful segment load is not evidence that P4G can boot.
 
-CI tests this path using an original synthetic ELF fixture. No game executable or private data is used in CI.
+CI tests ELF mapping and the generated function with original synthetic fixtures only. No game executable or private data is used.
 
 ## Architecture boundary
 
 - Root `CMakeLists.txt`, `runtime/`, and `games/p4g/` are inherited Switch-port architecture. Do not mix Vita code into those targets.
 - `vita/` is the isolated Vita Android path.
-- The NativeActivity host links the Vita runtime and can map a local ARM ELF into guest memory, but it does not execute guest code.
+- The NativeActivity host links the Vita runtime, executes one generated synthetic function, and can map a local ARM ELF into guest memory.
 - Switch NVN/Vulkan code is not a substitute for Vita GXM. Any future reuse must be justified API-by-API and checked against licenses.
 
 ## Important limitations
@@ -82,11 +82,11 @@ CI tests this path using an original synthetic ELF fixture. No game executable o
 ### 3. Vita Android host
 - [x] Create an isolated Android NDK NativeActivity host target for `arm64-v8a`.
 - [x] Register basic lifecycle, window, and input-queue callbacks.
-- [x] Package and verify a signed minimal NativeActivity APK in CI.
+- [x] Package and verify a signed NativeActivity APK in CI.
 - [x] Link the pinned Vita runtime into the Android host.
 - [x] Map a synthetic or locally supplied ARM ELF PT_LOAD segments into guest memory.
-- [ ] Install the APK and verify callbacks on a physical device.
-- [ ] Execute a recompiled synthetic guest function inside the Android host.
+- [x] Embed and invoke a generated synthetic Thumb function in the Android host.
+- [ ] Install the APK and verify the synthetic execution log on a physical device.
 - [ ] Implement Vita module entry-point startup and controlled HLE services.
 
 ### 4. Persona 4 Golden compatibility
