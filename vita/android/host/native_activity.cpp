@@ -12,7 +12,9 @@ extern "C" {
 #include "vitarecomp/mem.h"
 #include "vitarecomp/hle.h"
 void vita_register_functions(void);
-void vita_hle_malloc(void);
+void vita_hle_thread_enter_main(void);
+void vita_hle_thread_leave_main(void);
+int vita_hle_thread_smoke(uint32_t entry);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
 #endif
@@ -175,18 +177,20 @@ void run_synthetic_recomp_smoke() {
             "FAIL: generated Vita function returned r0=%u, expected 42.", r0);
     }
 
-    // This reference must resolve to the real runtime implementation, not the
-    // generated trap fallback with the same symbol. CI injects a duplicate
-    // fallback into the import archive to verify static link order.
-    vita_heap_init(0x1000u, 0x10000u);
-    r0 = 32u;
-    vita_hle_malloc();
-    if (r0 >= 0x1000u && r0 < 0x11000u) {
+    // The synthetic entry runs on a real host worker thread. Its stack is
+    // allocated by the runtime SceLibc HLE function, which is shadowed by a
+    // duplicate trap in the import archive to verify HLE-first link ordering.
+#ifdef VITA_RECOMP_MODULE
+    const uint32_t smokeEntry = VITA_MODULE_START_ADDR;
+#else
+    const uint32_t smokeEntry = 0x81000080u;
+#endif
+    if (vita_hle_thread_smoke(smokeEntry) == 0) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
-            "PASS: named SceLibc HLE malloc resolved from the runtime (guest_ptr=0x%08X).", r0);
+            "PASS: Vita thread create/start/wait/delete executed a synthetic guest entry (status=42).");
     } else {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "FAIL: HLE malloc returned an invalid guest pointer 0x%08X.", r0);
+            "FAIL: Vita thread HLE smoke did not return the expected guest status.");
     }
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,
@@ -305,6 +309,7 @@ void try_load_local_module(ANativeActivity* activity) {
 
 #ifdef VITA_RECOMP_MODULE
     vita_register_functions();
+    vita_hle_thread_enter_main();
     if (VITA_INIT_ARRAY_COUNT > 0) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "Running %u static constructor(s) from .init_array at 0x%08X.",
@@ -326,9 +331,11 @@ void try_load_local_module(ANativeActivity* activity) {
         "Entering %s module_start at 0x%08X.", VITA_MODULE_NAME,
         VITA_MODULE_START_ADDR);
     vita_dispatch(0, VITA_MODULE_START_ADDR);
+    const uint32_t moduleStartResult = r0;
+    vita_hle_thread_leave_main();
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "module_start returned r0=%u; dispatch hits=%u misses=%u traps=%u.",
-        r0, vita_dispatch_hits(), vita_dispatch_misses(), vita_trap_count());
+        moduleStartResult, vita_dispatch_hits(), vita_dispatch_misses(), vita_trap_count());
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,
         "ELF mapped, but no generated module is linked; execution skipped.");

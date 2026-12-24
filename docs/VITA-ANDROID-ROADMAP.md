@@ -93,9 +93,10 @@ regression test, not a P4G boot test.
   but complete runtime loading, relocation, dependency ordering and unloading
   for the full module set are not implemented.
 - **Kernel/HLE:** the upstream runtime provides a limited SceLibc HLE subset.
-  SceKernel thread management, synchronization, memory blocks, module services
-  and other imported libraries still need implementations based on actual
-  import diagnostics.
+  A first cooperative SceThreadmgr layer now handles user-thread create/start/
+  wait/delete/exit/delay and time queries. Mutexes, semaphores, event flags,
+  memory blocks, module services and other imported libraries still need
+  implementations based on actual import diagnostics.
 - **Graphics:** no Vita GXM renderer or shader/pipeline translation is complete.
   Switch NVN/Vulkan code and Vita3K-derived shader experiments are not evidence
   of a working GXM path.
@@ -133,7 +134,8 @@ earliest failure first.
 - [ ] Boot the real module on physical Android hardware and inspect first trap.
 
 ### 3. Compatibility
-- [ ] Implement required SceKernel thread and synchronization behavior.
+- [x] Add initial SceThreadmgr create/start/wait/delete/exit/delay HLE and a synthetic worker-thread test.
+- [ ] Implement mutexes, semaphores, event flags and remaining SceKernel services.
 - [ ] Implement remaining firmware imports based on P4G's resolved import list.
 - [ ] Add multi-module dependency loading and required relocations.
 - [ ] Implement Vita GXM graphics and shader translation.
