@@ -33,19 +33,19 @@ def fixture(path: pathlib.Path, name: str, is_provider: bool):
     struct.pack_into("<I", seg, 0x50, 0x100 if is_provider else 0x234)  # import_end
     struct.pack_into("<I", seg, 0x64, 0x80)  # module_start
     # Library name and parallel NID/address arrays.
-    seg[0x300:0x30A] = b"SceTest\0\0\0"
+    seg[0x300:0x308] = b"SceTest\0"
     if is_provider:
-        struct.pack_into("<I", seg, 0x308, 0x11111111) # function NID
-        struct.pack_into("<I", seg, 0x30C, base + 0x180)
+        struct.pack_into("<I", seg, 0x310, 0x11111111) # function NID
+        struct.pack_into("<I", seg, 0x314, base + 0x180)
         struct.pack_into("<HHHHI", seg, 0x200, 0x20, 1, 0, 1, 0)
         struct.pack_into("<IIIII", seg, 0x20C, 0xAABBCCDD, base + 0x300,
-                         base + 0x308, 0, base + 0x30C)
+                         base + 0x310, 0, base + 0x314)
     else:
-        struct.pack_into("<I", seg, 0x308, 0x11111111)
-        struct.pack_into("<I", seg, 0x30C, base + 0x190)
-        struct.pack_into("<HHHHI", seg, 0x100, 0x34, 1, 0, 1, 0)
+        struct.pack_into("<I", seg, 0x310, 0x11111111)
+        struct.pack_into("<I", seg, 0x314, base + 0x190)
+        struct.pack_into("<HHHHI", seg, 0x200, 0x34, 1, 0, 1, 0)
         # 0x34 import layout: library NID/name/NID table/stub table.
-        struct.pack_into("<IIII", seg, 0x110, 0xAABBCCDD, base + 0x300,
+        struct.pack_into("<IIII", seg, 0x210, 0xAABBCCDD, base + 0x300,
                          base + 0x308, base + 0x30C)
     path.write_bytes(image)
 
