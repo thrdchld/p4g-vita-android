@@ -264,18 +264,21 @@ static int verify_runtime_exports(char *error, size_t capacity) {
 }
 
 static int read_module_config(const char *module_dir, uint32_t *entry,
-                              uint32_t *init_addr, uint32_t *init_count) {
+                              uint32_t *gp_value, uint32_t *init_addr,
+                              uint32_t *init_count) {
     char path[PATH_MAX];
     int n = snprintf(path, sizeof(path), "%s/vita_module_config.h", module_dir);
     if (n <= 0 || (size_t)n >= sizeof(path)) return -1;
     FILE *file = fopen(path, "r");
     if (!file) return -2;
-    int have_entry = 0;
+    int have_entry = 0, have_gp = 0;
     char line[512];
     while (fgets(line, sizeof(line), file)) {
         unsigned value;
         if (sscanf(line, "#define VITA_MODULE_START_ADDR 0x%xu", &value) == 1) {
             *entry = value; have_entry = 1;
+        } else if (sscanf(line, "#define VITA_MODULE_GP_VALUE 0x%xu", &value) == 1) {
+            *gp_value = value; have_gp = 1;
         } else if (sscanf(line, "#define VITA_INIT_ARRAY_ADDR 0x%xu", &value) == 1) {
             *init_addr = value;
         } else if (sscanf(line, "#define VITA_INIT_ARRAY_COUNT %uu", &value) == 1) {
@@ -283,7 +286,7 @@ static int read_module_config(const char *module_dir, uint32_t *entry,
         }
     }
     fclose(file);
-    if (!have_entry || *entry == 0 || *init_count > 10000) return -3;
+    if (!have_entry || !have_gp || *entry == 0 || *init_count > 10000) return -3;
     return 0;
 }
 
@@ -298,10 +301,11 @@ static void cleanup_objects(char **objects, int count, const char *filtered,
 
 int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
                             const char *vita_include, uint32_t *entry,
-                            uint32_t *init_addr, uint32_t *init_count,
+                            uint32_t *gp_value, uint32_t *init_addr,
+                            uint32_t *init_count,
                             char *error, size_t error_capacity) {
     if (!module_dir || !tcc_root || !vita_include || !entry ||
-        !init_addr || !init_count || !error || error_capacity == 0)
+        !gp_value || !init_addr || !init_count || !error || error_capacity == 0)
         return -10;
     error[0] = 0;
     if (g_module_state) {
@@ -309,9 +313,9 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         return -11;
     }
     g_tcc_error[0] = 0;
-    *entry = *init_addr = *init_count = 0;
+    *entry = *gp_value = *init_addr = *init_count = 0;
     if (verify_runtime_exports(error, error_capacity) != 0) return -24;
-    int config_result = read_module_config(module_dir, entry, init_addr, init_count);
+    int config_result = read_module_config(module_dir, entry, gp_value, init_addr, init_count);
     if (config_result != 0) {
         snprintf(error, error_capacity, "Invalid Vita module config (%d).", config_result);
         return -12;
@@ -429,8 +433,8 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
             g_module_state = link;
             link = NULL;
             __android_log_print(ANDROID_LOG_INFO, TCC_TAG,
-                "TCC_MODULE_READY entry=0x%08X init_array=0x%08X count=%u units=%d objects=%d imports_fallback=%d imports_host=%d",
-                *entry, *init_addr, *init_count, source_count, object_count,
+                "TCC_MODULE_READY entry=0x%08X gp=0x%08X init_array=0x%08X count=%u units=%d objects=%d imports_fallback=%d imports_host=%d",
+                *entry, *gp_value, *init_addr, *init_count, source_count, object_count,
                 fallback_imports, host_imports);
         }
     }
