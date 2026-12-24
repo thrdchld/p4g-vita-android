@@ -287,8 +287,9 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
 
     const char* ioDataRoot = (externalRoot && externalRoot[0]) ? externalRoot : internalRoot;
     if (ioDataRoot && ioDataRoot[0]) {
-        std::string gameRoot = std::string(ioDataRoot) + "/game";
-        vita_hle_io_init(gameRoot.c_str(), ioDataRoot);
+        std::string vitaRoot = std::string(ioDataRoot) + "/vita";
+        std::string gameRoot = vitaRoot + "/game";
+        vita_hle_io_init(gameRoot.c_str(), vitaRoot.c_str());
     }
 
     __android_log_print(ANDROID_LOG_INFO, kTag,
