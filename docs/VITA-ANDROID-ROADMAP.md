@@ -99,9 +99,11 @@ The Android host currently:
 The runtime currently has initial ThreadMgr synchronization primitives,
 memory-block services, and app0/ux0/savedata0/temp0/cache0 file I/O. CI
 compiles a synthetic 12,000-function module split across 12 object units,
-checks HLE override versus fallback traps, and verifies the Android launcher
-contains the ARM64 compiler and headers. These are integration checks, not a
-real P4G boot test.
+then compiles and executes a separate module emitted by the actual
+`armrecomp` pipeline through the same TinyCC linker. It also checks HLE
+override versus fallback traps and verifies the Android launcher contains the
+ARM64 compiler and headers. These are integration checks, not a real P4G boot
+test.
 
 ## Remaining runtime work
 

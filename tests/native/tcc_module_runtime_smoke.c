@@ -145,6 +145,30 @@ static void write_module_config(const char *module) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 5 && strcmp(argv[1], "--module") == 0) {
+        const char *module = argv[4];
+        uint32_t entry = 0, gp_value = 0, init_address = 0, init_count = 0;
+        char error[512] = {0};
+        int result = vita_tcc_compile_module(module, argv[2], argv[3],
+            &entry, &gp_value, &init_address, &init_count, error, sizeof(error));
+        if (result != 0) {
+            fprintf(stderr, "armrecomp module compile failed: %d %s\\n", result, error);
+            return 1;
+        }
+        if (entry == 0 || !g_table || g_count == 0) {
+            fprintf(stderr, "armrecomp module metadata/dispatch registration is empty\\n");
+            return 1;
+        }
+        r0 = 0;
+        vita_dispatch(0, entry);
+        if (r0 != 42) {
+            fprintf(stderr, "armrecomp-generated module_start returned %u, expected 42\\n", r0);
+            return 1;
+        }
+        vita_tcc_module_release();
+        puts("PASS: TinyCC compiled and executed the actual armrecomp-generated synthetic module_start (r0=42).");
+        return 0;
+    }
     if (argc != 3) {
         fprintf(stderr, "usage: %s <tcc-root> <vita-include>\n", argv[0]);
         return 2;
