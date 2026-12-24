@@ -78,10 +78,10 @@ if(DEFINED VITA_RECOMP_MODULE_DIR)
 endif()
 
 if(TARGET vita_generated_imports)
-    # Import stubs call into the runtime, so put their archive before the
-    # runtime archive for one-pass static linkers.
+    # Resolve implemented HLE symbols from the runtime first. Only imports
+    # still undefined after that should pull their named trap defaults.
     target_link_libraries(vita_android_host PRIVATE
-        vita_generated_imports vitarecomp android log ${VITA_VULKAN_LIBRARY})
+        vitarecomp vita_generated_imports android log ${VITA_VULKAN_LIBRARY})
 else()
     target_link_libraries(vita_android_host PRIVATE vitarecomp android log ${VITA_VULKAN_LIBRARY})
 endif()

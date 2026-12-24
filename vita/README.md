@@ -34,7 +34,9 @@ cmake --build build-vita-android --target vita_android_host
 ```
 
 When a prepared module directory is supplied, the host links the generated
-functions, the generated import-stub archive, and the runtime. At startup it
+functions, the runtime, and then the generated import-stub archive. This order
+is intentional: existing HLE implementations in the runtime must satisfy their
+symbols before unresolved imports are filled by named trap defaults. At startup it
 registers the generated guest dispatch table and transfers control to the
 module's parsed `module_start` address with zero-initialized arguments.
 

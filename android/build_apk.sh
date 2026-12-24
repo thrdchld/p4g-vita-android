@@ -97,6 +97,19 @@ if [ "$launcher" = 1 ]; then
     [ -n "$pkg" ] || { echo "Could not read package name from $la/AndroidManifest.xml" >&2; exit 1; }
     st="$out/stage"
     mkdir -p "$st/gen" "$st/classes" "$st/assets"
+    if [ "$game" = "p4g" ] && [ -n "${VITA_NID_DB_DIR:-}" ]; then
+        python3 -I - "$VITA_NID_DB_DIR" "$st/assets/vita-nids-360.zip" <<'PY'
+import pathlib, sys, zipfile
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+files = sorted(p for p in src.iterdir() if p.is_file() and p.suffix == ".yml")
+if len(files) < 100:
+    raise SystemExit(f"Vita NID database is incomplete: {len(files)} YAML files")
+with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    for path in files:
+        archive.write(path, path.name)
+print(f"Packaged VitaSDK NID database: {len(files)} YAML files, {dst.stat().st_size} bytes")
+PY
+    fi
     # Vita launcher-only builds deliberately omit the Switch NSP/XCI importer.
     if [ "$skip_native" = 0 ] && [ -f "$la/importer/nximport_jni.cpp" ]; then
         "$llvm/clang++" --target=aarch64-linux-android30 -std=c++17 -O2 -fPIC -shared -static-libstdc++ \

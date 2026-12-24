@@ -46,10 +46,22 @@ jobs:
           git -C "$RUNNER_TEMP/vitarecomp" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/vitarecomp" rev-parse HEAD)" = "6ed4a5c59045706292c8ec03dfe5207ecc4033a4"
 
+      - name: Fetch pinned VitaSDK NID database
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/vita-headers"
+          git -C "$RUNNER_TEMP/vita-headers" remote add origin https://github.com/vitasdk/vita-headers.git
+          git -C "$RUNNER_TEMP/vita-headers" fetch --depth 1 origin c00157c2abd6dfa05c126e7f2f4efb29e8431ba6
+          git -C "$RUNNER_TEMP/vita-headers" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/vita-headers" rev-parse HEAD)" = "c00157c2abd6dfa05c126e7f2f4efb29e8431ba6"
+
       - name: Build APK from the fork's original Android app
         run: |
           set -euo pipefail
-          VITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" LAUNCHER_ONLY=1 bash android/build_apk.sh --game p4g
+          VITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
+          VITA_NID_DB_DIR="$RUNNER_TEMP/vita-headers/db/360" \
+          LAUNCHER_ONLY=1 bash android/build_apk.sh --game p4g
           apk='private/p4g/apk/p4g.apk'
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "package: name='io.github.p4grecomp'"

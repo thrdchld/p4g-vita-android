@@ -53,6 +53,16 @@ jobs:
           test "$actual" = "$VITARECOMP_REF"
           echo "Using vitarecomp $actual"
 
+      - name: Fetch pinned VitaSDK NID database
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/vita-headers"
+          git -C "$RUNNER_TEMP/vita-headers" remote add origin https://github.com/vitasdk/vita-headers.git
+          git -C "$RUNNER_TEMP/vita-headers" fetch --depth 1 origin c00157c2abd6dfa05c126e7f2f4efb29e8431ba6
+          git -C "$RUNNER_TEMP/vita-headers" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/vita-headers" rev-parse HEAD)" = "c00157c2abd6dfa05c126e7f2f4efb29e8431ba6"
+
       - name: Configure upstream recompiler
         run: |
           cmake -S "$RUNNER_TEMP/vitarecomp" \
@@ -171,6 +181,7 @@ jobs:
           set -euo pipefail
           VITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
           VITA_GAME_MODULE_DIR="$RUNNER_TEMP/synthetic-module" \
+          VITA_NID_DB_DIR="$RUNNER_TEMP/vita-headers/db/360" \
           VITA_ENABLE_SYNTHETIC_SMOKE=ON \
           bash android/build_apk.sh --game p4g
           apk='private/p4g/apk/p4g.apk'
