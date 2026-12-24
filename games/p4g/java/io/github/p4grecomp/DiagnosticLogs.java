@@ -132,10 +132,13 @@ final class DiagnosticLogs {
                 byte[] buffer = new byte[64 * 1024];
                 zip.putNextEntry(new ZipEntry("README.txt"));
                 zip.write(("P4G Vita static recompilation output\n" +
-                    "Contains generated C source, import stubs, Vita module_start config header and analysis manifests only.\n" +
+                    "Contains generated C source, import stubs, Vita module_start config header, analysis manifests and a compact imports.tsv inventory.\n" +
                     "Original ELF/SELF/VPK game files and per-module binary inputs are intentionally excluded.\n" +
                     "This is not a playable Android library; compile it with the private Vita host build and retain the matching analyzed eboot.elf on the device. HLE/GXM remain incomplete.\n")
                     .getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+                zip.putNextEntry(new ZipEntry("imports.tsv"));
+                zip.write(VitaImportManifest.build(sourceRoot, files).getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
                 String rootPath = sourceRoot.getCanonicalPath() + File.separator;
                 for (File file : files) {
