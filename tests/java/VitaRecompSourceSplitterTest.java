@@ -16,7 +16,9 @@ public final class VitaRecompSourceSplitterTest {
                 "  const char *brace = \"} {\"; /* } */\n" +
                 "  if (1) { (void)brace; }\n" +
                 "}\n" +
-                "void vita_func_81000001(void) { r0 = 2; }\n" +
+                "void vita_func_81000001(void) {\n" +
+                "  r0 = 2;\n" +
+                "}\n" +
                 "void vita_hle_example(void) { vita_trap_import(1, 2, 0); }\n" +
                 "static const int dispatch_count = 2;\n";
             Files.write(new File(root, "recomp_funcs.c").toPath(),
