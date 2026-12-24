@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate an original Vita-style ELF and test its emitted C on host and Android ARM64."""
+"""Generate an original Vita-style ELF and test emitted C on host and Android ARM64."""
 from __future__ import annotations
 import pathlib
 import struct
@@ -12,15 +12,16 @@ RUNTIME_SOURCES = [
 ]
 
 def build_fixture(path: pathlib.Path) -> None:
-    base, segment_offset, segment_size, function_offset = 0x81000000, 0x100, 0x100, 0x80
+    base, segment_offset, segment_size, function_offset = 0x81000000, 0x100, 0x82, 0x80
     segment = bytearray(segment_size)
     name = b"P4G_SYNTHETIC"
     segment[0x04:0x04 + len(name)] = name
     struct.pack_into("<H", segment, 0x02, 0x0101)
     struct.pack_into("<I", segment, 0x44, function_offset)
     struct.pack_into("<I", segment, 0x48, 0xFFFFFFFF)
-    # Thumb: movs r0, #42 ; bx lr
-    struct.pack_into("<HH", segment, function_offset, 0x202A, 0x4770)
+    # One-instruction Thumb leaf at the end of the executable segment. This
+    # isolates register semantics from guest BX/LR dispatch, tested separately.
+    struct.pack_into("<H", segment, function_offset, 0x202A)  # movs r0, #42
 
     ident = bytearray(16)
     ident[0:4] = b"\x7fELF"
@@ -64,10 +65,9 @@ def main() -> int:
 
     harness.write_text(
         '#include "vitarecomp/cpu.h"\n'
-        '#include "vitarecomp/dispatch.h"\n'
         'void vita_func_81000080(void);\n'
-        'int main(void) { r0 = 0; vita_register_functions(); '
-        'vita_func_81000080(); return r0 == 42 ? 0 : 1; }\n',
+        'int main(void) { r0 = 0; vita_func_81000080(); '
+        'return r0 == 42 ? 0 : 1; }\n',
         encoding="utf-8")
     sources = [str(upstream / p) for p in RUNTIME_SOURCES]
     common = ["-std=c11", "-I", str(upstream / "include")]
