@@ -138,18 +138,18 @@ final class VitaModuleConfig {
         File metadata = new File(outputDir, "vita_module_metadata.tsv");
         try (java.io.Writer out = new java.io.OutputStreamWriter(
                 new java.io.FileOutputStream(metadata, false), StandardCharsets.UTF_8)) {
-            out.write("module_name\\tmodule_nid\\tgp_value\\tmodule_start\\tmodule_stop\\texport_top\\texport_end\\timport_top\\timport_end\\tinit_array_address\\tinit_array_count\\n");
-            out.write(info.name + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.moduleNid) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.gpValue) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.startAddress) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.moduleStop) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.exportTop) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.exportEnd) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.importTop) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.importEnd) + "\\t" +
-                    String.format(Locale.ROOT, "0x%08X", info.initArrayAddress) + "\\t" +
-                    info.initArrayCount + "\\n");
+            out.write("module_name\tmodule_nid\tgp_value\tmodule_start\tmodule_stop\texport_top\texport_end\timport_top\timport_end\tinit_array_address\tinit_array_count\n");
+            out.write(info.name + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.moduleNid) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.gpValue) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.startAddress) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.moduleStop) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.exportTop) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.exportEnd) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.importTop) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.importEnd) + "\t" +
+                    String.format(Locale.ROOT, "0x%08X", info.initArrayAddress) + "\t" +
+                    info.initArrayCount + "\n");
         }
     }
 
