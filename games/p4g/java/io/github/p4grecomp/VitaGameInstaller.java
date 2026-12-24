@@ -141,6 +141,7 @@ final class VitaGameInstaller {
                         if(total>MAX_TOTAL) throw new IOException("Ukuran ekstraksi melewati batas aman 32 GB.");
                     }
                     entries.add(e);
+                    if(entries.size()%256==0) report(listener,"Memeriksa isi VPK",-2,entries.size(),0,"Memeriksa "+entries.size()+" entri ZIP.");
                 }
                 if(entries.isEmpty()) throw new IOException("VPK kosong atau bukan arsip ZIP yang valid.");
                 if(total>root.getUsableSpace()) throw new IOException("Ruang kosong tidak cukup. Dibutuhkan sekitar "+(total/1048576)+" MiB, tersedia "+(root.getUsableSpace()/1048576)+" MiB.");
@@ -215,8 +216,11 @@ final class VitaGameInstaller {
                 checkCancelled(cancelled); nread+=n;
                 if(nread>MAX_TOTAL) throw new IOException("Ukuran arsip VPK melewati batas 32 GB.");
                 dst.write(b,0,n);
-                int pct=total>0?1+(int)Math.min(14,nread*14/total):1;
-                if(pct>last){last=pct;report(listener,"Menyalin VPK",pct,nread,total,"Menyalin "+formatBytes(nread)+(total>0?" / "+formatBytes(total):""));}
+                int pct=total>0?1+(int)Math.min(14,nread*14/total):-2;
+                if(pct!=last || total<=0 && nread%(4L*1024*1024)<n) {
+                    last=pct;report(listener,"Menyalin VPK",pct,nread,total,
+                        "Menyalin "+formatBytes(nread)+(total>0?" / "+formatBytes(total):" · ukuran file belum tersedia"));
+                }
             }
             dst.flush();
         }
