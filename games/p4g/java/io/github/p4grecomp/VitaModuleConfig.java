@@ -166,8 +166,8 @@ final class VitaModuleConfig {
         int max = (int)Math.min(128, tableSize - nameOffset);
         byte[] bytes = new byte[max];
         in.seek(tableOffset + nameOffset);
-        int n = in.read(bytes);
-        if (n <= 0) return "";
+        in.readFully(bytes);
+        int n = bytes.length;
         int length = 0;
         while (length < n && bytes[length] != 0) length++;
         return new String(bytes, 0, length, StandardCharsets.US_ASCII);
