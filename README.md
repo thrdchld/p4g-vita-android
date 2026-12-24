@@ -29,10 +29,10 @@ The initial recompiler foundation uses the external [vitarecomp](https://github.
 - [x] Android host embeds and invokes generated synthetic Thumb code (`r0 = 42`) at startup.
 - [x] Package a debug APK containing the synthetic execution smoke test.
 - [ ] Install the APK and verify the execution log on a physical device.
-- [ ] Implement Vita module startup, HLE, and GXM rendering.
+- [x] Analyze the main executable and every inventoried `.suprx` / `.elf` module sequentially on-device; emit a per-module source tree and TSV manifest (new batch pipeline, pending physical-device rerun).\n- [ ] Compile generated P4G modules into ARM64 shared objects and integrate a relocatable module loader.\n- [ ] Implement Vita module startup, HLE, and GXM rendering.
 - [ ] Establish Persona 4 Golden compatibility.
 
-The Android host looks for a locally supplied ARM ELF at its app-private path `vita/eboot.elf`. It only maps the ELF segments into guest memory. It does not execute that local module, handle encrypted SELF/NoNpDrm input, or boot the game. The only code executed at startup is the deliberately small synthetic test function.
+The original P4G app now batch-analyzes the main executable first, then every inventoried `.suprx` and `.elf` candidate. Each accepted module receives its own `cover`, `funcs`, `discover`, and `emit` pass; encrypted SELF modules are recorded and skipped. Outputs stay in app-private storage under `vita/analysis/latest/`, with `modules.tsv` and a combined diagnostic log. This is still source generation, not a P4G runtime: generated game C is not yet compiled into an Android library or executed. The separate NativeActivity remains a synthetic/runtime research host and is not the APK users should install.
 
 ## Important boundaries
 
