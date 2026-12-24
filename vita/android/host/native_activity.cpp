@@ -245,6 +245,22 @@ bool is_arm_elf32(const char* path) {
            machine == 40;
 }
 
+const char* data_root_for_path(const char* path,
+                               const char* externalRoot,
+                               const char* internalRoot) {
+    if (!path || !path[0]) return nullptr;
+    const char* roots[] = {externalRoot, internalRoot};
+    for (const char* root : roots) {
+        if (!root || !root[0]) continue;
+        const size_t length = std::strlen(root);
+        if (std::strncmp(path, root, length) == 0 &&
+            (path[length] == '/' || path[length] == '\\0')) {
+            return root;
+        }
+    }
+    return nullptr;
+}
+
 void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     if (g_guest_memory_ready) {
         __android_log_print(ANDROID_LOG_WARN, kTag,
@@ -285,12 +301,22 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         return;
     }
 
-    const char* ioDataRoot = (externalRoot && externalRoot[0]) ? externalRoot : internalRoot;
-    if (ioDataRoot && ioDataRoot[0]) {
-        std::string vitaRoot = std::string(ioDataRoot) + "/vita";
-        std::string gameRoot = vitaRoot + "/game";
-        vita_hle_io_init(gameRoot.c_str(), vitaRoot.c_str());
+    const char* moduleDataRoot =
+        data_root_for_path(path, externalRoot, internalRoot);
+    if (!moduleDataRoot) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "MODULE_DATA_ROOT_INVALID: ELF path is outside both NativeActivity data roots: %s.",
+            path);
+        return;
     }
+    const char* compilerDataRoot =
+        (externalRoot && externalRoot[0]) ? externalRoot : moduleDataRoot;
+    std::string vitaRoot = std::string(moduleDataRoot) + "/vita";
+    std::string gameRoot = vitaRoot + "/game";
+    vita_hle_io_init(gameRoot.c_str(), vitaRoot.c_str());
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "MODULE_DATA_ROOT selected=%s compiler_assets=%s.",
+        moduleDataRoot, compilerDataRoot);
 
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "Found local ARM32 ELF at %s.", path);
@@ -402,8 +428,7 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     char moduleDir[1024] = {};
     char tccRoot[1024] = {};
     char vitaInclude[1024] = {};
-    const char* dataRoot = (externalRoot && externalRoot[0])
-        ? externalRoot : internalRoot;
+    const char* dataRoot = compilerDataRoot;
     const char* slash = std::strrchr(path, '/');
     if (!dataRoot || !slash || slash == path) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
