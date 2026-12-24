@@ -134,6 +134,14 @@ final class VitaBatchAnalyzer {
                     if (rc != 0 || !generated.isFile() || generated.length() == 0)
                         throw new IOException("emit gagal atau source C kosong, exit=" + rc);
                     VitaModuleConfig.write(elf, moduleOut);
+                    try {
+                        VitaModuleSymbols.write(elf, moduleOut);
+                    } catch (IOException symbolError) {
+                        write(new File(moduleOut, "vita-symbols-error.txt"),
+                            symbolError.toString() + "\n");
+                        append(moduleLog, "[MODULE_SYMBOL_INVENTORY_UNAVAILABLE] " +
+                            symbolError + "\n");
+                    }
                     sourceBytes = generated.length();
                     String report = read(moduleLog);
                     functions = metric(report, "functions\\s*:\\s*(\\d+)");
@@ -174,6 +182,11 @@ final class VitaBatchAnalyzer {
         }
 
         write(new File(outputRoot, "modules.tsv"), result.manifest());
+        try {
+            VitaModuleSymbols.buildPlan(outputRoot);
+        } catch (IOException symbolError) {
+            append(masterLog, "\n[MODULE_LINK_PLAN_UNAVAILABLE] " + symbolError + "\n");
+        }
         write(new File(outputRoot, "analysis-summary.txt"), result.summary() + "\n");
         progress(progress, 100, "Analisis seluruh modul selesai", result.summary());
         return result;
