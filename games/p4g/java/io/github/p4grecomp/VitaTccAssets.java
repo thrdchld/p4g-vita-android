@@ -66,7 +66,7 @@ final class VitaTccAssets {
                 zip.closeEntry();
             }
         }
-        if (!tccHeader.isFile() || !vitaHeader.isFile() || !androidMathHeader.isFile())
+        if (!androidStdintHeader.isFile() || !vitaHeader.isFile() || !androidMathHeader.isFile())
             throw new IOException("Paket header TinyCC/Vita/Android tidak lengkap.");
         Files.write(marker.toPath(), VERSION.getBytes(StandardCharsets.UTF_8));
         return root;
