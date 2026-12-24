@@ -94,6 +94,9 @@ int main(){
  r0=PATH;r1=1;r2=0;vita_hle_sceIoOpen();fd=static_cast<int>(r0);assert(fd>0);
  r0=static_cast<uint32_t>(fd);r1=STAT;vita_hle_sceIoGetstatByFd();assert(r0==0);
  r0=static_cast<uint32_t>(fd);vita_hle_sceIoClose();assert(r0==0);
+ guest_string(PATH,"cache0:/cache.bin");
+ r0=PATH;r1=2|0x200|0x400;r2=0666;vita_hle_sceIoOpen();fd=static_cast<int>(r0);assert(fd>0);
+ r0=static_cast<uint32_t>(fd);vita_hle_sceIoClose();assert(r0==0);
  guest_string(PATH,"app0:/../outside");
  r0=PATH;r1=1;r2=0;vita_hle_sceIoOpen();assert((r0&0xffff0000u)==0x80010000u&&(r0&0xffffu)==EACCES);
  guest_string(PATH,"app0:/data/hello.txt");

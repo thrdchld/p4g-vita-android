@@ -27,6 +27,7 @@ constexpr const char *TAG = "VitaAndroidHost";
 constexpr uint32_t ERRNO_BASE = 0x80010000u;
 constexpr uint32_t MAX_IO = 64u * 1024u * 1024u;
 constexpr int SCE_O_RDONLY = 1, SCE_O_WRONLY = 2, SCE_O_RDWR = 3;
+constexpr int SCE_O_NBLOCK = 0x0004, SCE_O_NOWAIT = 0x8000;
 constexpr int SCE_O_APPEND = 0x100, SCE_O_CREAT = 0x200;
 constexpr int SCE_O_TRUNC = 0x400, SCE_O_EXCL = 0x800;
 struct Mount { fs::path root; bool writable; };
@@ -101,16 +102,19 @@ extern "C" void vita_hle_io_init(const char *game_root,const char *data_root) {
     std::error_code ec;
     fs::path game=fs::absolute(fs::u8path(game_root),ec);if(ec)return;
     fs::path data=fs::absolute(fs::u8path(data_root),ec);if(ec)return;
-    fs::path ux0=data/"ux0",savedata=ux0/"data"/"PCSE00120",temp=data/"temp";
+    fs::path ux0=data/"ux0",savedata=ux0/"data"/"PCSE00120";
+    fs::path temp=data/"temp",cache=data/"cache";
     fs::create_directories(savedata,ec);fs::create_directories(temp,ec);
+    fs::create_directories(cache,ec);
     {std::lock_guard<std::mutex> lock(g_mutex);g_mounts.clear();
      g_mounts.emplace("app0",Mount{game,false});
      g_mounts.emplace("ux0",Mount{ux0,true});
      g_mounts.emplace("savedata0",Mount{savedata,true});
-     g_mounts.emplace("temp0",Mount{temp,true});}
+     g_mounts.emplace("temp0",Mount{temp,true});
+     g_mounts.emplace("cache0",Mount{cache,true});}
     __android_log_print(ANDROID_LOG_INFO,TAG,
-        "VITA_IO_MOUNTS app0=%s ux0=%s savedata0=%s temp0=%s",
-        game.c_str(),ux0.c_str(),savedata.c_str(),temp.c_str());
+        "VITA_IO_MOUNTS app0=%s ux0=%s savedata0=%s temp0=%s cache0=%s",
+        game.c_str(),ux0.c_str(),savedata.c_str(),temp.c_str(),cache.c_str());
 }
 extern "C" void vita_hle_sceIoOpen(void) {
     std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
@@ -127,6 +131,7 @@ extern "C" void vita_hle_sceIoOpen(void) {
     if(flags&SCE_O_CREAT)host_flags|=O_CREAT;
     if(flags&SCE_O_TRUNC)host_flags|=O_TRUNC;
     if(flags&SCE_O_EXCL)host_flags|=O_EXCL;
+    if(flags&(SCE_O_NBLOCK|SCE_O_NOWAIT))host_flags|=O_NONBLOCK;
     int fd=open(path.c_str(),host_flags,static_cast<mode_t>(r2&0777u));
     if(fd<0){fail(errno);return;}
     auto handle=std::make_shared<FileHandle>();handle->fd=fd;
