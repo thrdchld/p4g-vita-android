@@ -221,7 +221,7 @@ static void *resolve_host_symbol(void *opaque, const char *name) {
     (void)opaque;
     if (!g_host_handle) {
         Dl_info info;
-        if (dladdr((void *)vita_tcc_android_smoke, &info) != 0 &&
+        if (dladdr((void *)&g_module_state, &info) != 0 &&
             info.dli_fname && info.dli_fname[0]) {
             g_host_handle = dlopen(info.dli_fname, RTLD_NOW | RTLD_LOCAL);
             if (!g_host_handle) {
