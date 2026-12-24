@@ -20,7 +20,10 @@ void vita_hle_sceIoOpen(void);void vita_hle_sceIoRead(void);
 void vita_hle_sceIoWrite(void);void vita_hle_sceIoClose(void);
 void vita_hle_sceIoLseek32(void);void vita_hle_sceIoGetstat(void);
 void vita_hle_sceIoDopen(void);void vita_hle_sceIoDread(void);
-void vita_hle_sceIoDclose(void);
+void vita_hle_sceIoDclose(void);void vita_hle_sceIoMkdir(void);
+void vita_hle_sceIoRmdir(void);void vita_hle_sceIoRemove(void);
+void vita_hle_sceIoRename(void);void vita_hle_sceIoGetstatByFd(void);
+void vita_hle_sceIoSyncByFd(void);
 }
 static constexpr uint32_t BASE=0x81000000u;
 static uint8_t memory[1<<20];
@@ -72,6 +75,20 @@ int main(){
   if(strcmp(name,"hello.txt")==0)found=true;
  }
  assert(found);r0=static_cast<uint32_t>(dirfd);vita_hle_sceIoDclose();assert(r0==0);
+ guest_string(PATH,"ux0:/data/PCSE00120/subdir");
+ r0=PATH;r1=0777;vita_hle_sceIoMkdir();assert(r0==0);
+ r0=PATH;r1=STAT;vita_hle_sceIoGetstat();assert(r0==0);
+ uint32_t mode=0;memcpy(&mode,vita_mem_ptr(STAT,4),4);assert((mode&0010000u)!=0);
+ guest_string(PATH,"ux0:/data/PCSE00120/save.bin");
+ guest_string(PATH+0x80,"ux0:/data/PCSE00120/save-renamed.bin");
+ r0=PATH;r1=PATH+0x80;vita_hle_sceIoRename();assert(r0==0);
+ r0=PATH+0x80;vita_hle_sceIoRemove();assert(r0==0);
+ r0=PATH;vita_hle_sceIoRmdir();assert(r0==0);
+ guest_string(PATH,"app0:/data/hello.txt");
+ r0=PATH;r1=1;r2=0;vita_hle_sceIoOpen();fd=static_cast<int>(r0);assert(fd>0);
+ r0=static_cast<uint32_t>(fd);r1=STAT;vita_hle_sceIoGetstatByFd();assert(r0==0);
+ r0=static_cast<uint32_t>(fd);vita_hle_sceIoSyncByFd();assert(r0==0);
+ r0=static_cast<uint32_t>(fd);vita_hle_sceIoClose();assert(r0==0);
  guest_string(PATH,"app0:/../outside");
  r0=PATH;r1=1;r2=0;vita_hle_sceIoOpen();assert((r0&0xffff0000u)==0x80010000u&&(r0&0xffffu)==EACCES);
  guest_string(PATH,"app0:/data/hello.txt");

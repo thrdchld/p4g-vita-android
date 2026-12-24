@@ -209,3 +209,40 @@ extern "C" void vita_hle_sceIoDclose(void) {
     DIR *dir=handle->dir;handle->dir=nullptr;
     if(closedir(dir)!=0){fail(errno);return;}success(0);
 }
+extern "C" void vita_hle_sceIoMkdir(void) {
+    std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
+    fs::path path;if(!resolve(guest,true,&path)){fail(errno);return;}
+    if(mkdir(path.c_str(),static_cast<mode_t>(r1&0777u))!=0)fail(errno);
+    else success(0);
+}
+extern "C" void vita_hle_sceIoRmdir(void) {
+    std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
+    fs::path path;if(!resolve(guest,true,&path)){fail(errno);return;}
+    if(rmdir(path.c_str())!=0)fail(errno);else success(0);
+}
+extern "C" void vita_hle_sceIoRemove(void) {
+    std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
+    fs::path path;if(!resolve(guest,true,&path)){fail(errno);return;}
+    if(unlink(path.c_str())!=0)fail(errno);else success(0);
+}
+extern "C" void vita_hle_sceIoRename(void) {
+    std::string old_guest,new_guest;
+    if(!guest_string(r0,&old_guest)||!guest_string(r1,&new_guest)){fail(EFAULT);return;}
+    fs::path old_path,new_path;
+    if(!resolve(old_guest,true,&old_path)||!resolve(new_guest,true,&new_path)){fail(errno);return;}
+    if(rename(old_path.c_str(),new_path.c_str())!=0)fail(errno);else success(0);
+}
+extern "C" void vita_hle_sceIoGetstatByFd(void) {
+    auto handle=get_file(r0);if(!handle){fail(EBADF);return;}
+    auto *out=static_cast<VitaStat*>(vita_mem_ptr(r1,sizeof(VitaStat)));
+    if(!out){fail(EFAULT);return;}
+    std::lock_guard<std::mutex> lock(handle->mutex);
+    struct stat st{};if(fstat(handle->fd,&st)!=0){fail(errno);return;}
+    fill_stat(st,out);success(0);
+}
+extern "C" void vita_hle_sceIoSyncByFd(void) {
+    auto handle=get_file(r0);if(!handle){fail(EBADF);return;}
+    std::lock_guard<std::mutex> lock(handle->mutex);
+    if(fsync(handle->fd)!=0)fail(errno);else success(0);
+}
+extern "C" void vita_hle_sceIoSync(void) { sync(); success(0); }
