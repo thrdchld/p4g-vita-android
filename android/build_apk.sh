@@ -219,8 +219,10 @@ with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
 open(idf, 'w').write(h.hexdigest()[:16] + '\n')
 print(f'spirv.zip: {len(names)} files, {os.path.getsize(dst) / 1e6:.1f} MB, id {h.hexdigest()[:16]}')
 PY
+    elif [ "$game" = "p4g" ] && { [ "$vita_host_only" = 1 ] || [ "$vita_module" = 1 ]; }; then
+        echo "INFO: NVN SPIR-V shaders are not part of the Vita path. Vita GXM-to-Vulkan rendering is not implemented yet; this build targets module execution diagnostics, not visible gameplay."
     else
-        echo "WARNING: no $spirv/results.tsv: the APK has no shaders (the game will not start; docs/nvn/TRANSLATOR.md)"
+        echo "WARNING: no $spirv/results.tsv: the NVN game path has no shaders (the game will not start; docs/nvn/TRANSLATOR.md)"
     fi
     resdir="$root/android/res"
     [ -d "$la/res" ] && resdir="$la/res"
