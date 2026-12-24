@@ -11,10 +11,6 @@ void vita_register_functions(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
 #endif
-void vita_register_functions(void);
-#ifdef VITA_RECOMP_MODULE
-#include "vita_module_config.h"
-#endif
 }
 
 #include <cstdint>
@@ -30,7 +26,13 @@ void run_synthetic_recomp_smoke() {
 #ifdef VITA_SYNTHETIC_SMOKE
     r0 = 0;
     vita_register_functions();
+    r0 = 0;
+    r1 = 0;
+#ifdef VITA_RECOMP_MODULE
+    vita_dispatch(0, VITA_MODULE_START_ADDR);
+#else
     vita_dispatch(0, 0x81000080u);
+#endif
     if (r0 == 42) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "PASS: generated Vita function executed through guest dispatch (r0=42).");
@@ -111,9 +113,24 @@ void try_load_local_module(ANativeActivity* activity) {
 
     g_guest_memory_ready = true;
     __android_log_print(ANDROID_LOG_INFO, kTag,
-        "Loaded %d PT_LOAD segment(s) into guest memory: 0x%08X-0x%08X (%u bytes). "
-        "Module execution is not enabled.",
+        "Loaded %d PT_LOAD segment(s) into guest memory: 0x%08X-0x%08X (%u bytes).",
         info.segments, info.lowest, info.highest, span);
+
+#ifdef VITA_RECOMP_MODULE
+    vita_register_functions();
+    r0 = 0;  // module_start argument size
+    r1 = 0;  // module_start argument pointer
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Entering %s module_start at 0x%08X.", VITA_MODULE_NAME,
+        VITA_MODULE_START_ADDR);
+    vita_dispatch(0, VITA_MODULE_START_ADDR);
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "module_start returned r0=%u; dispatch hits=%u misses=%u traps=%u.",
+        r0, vita_dispatch_hits(), vita_dispatch_misses(), vita_trap_count());
+#else
+    __android_log_print(ANDROID_LOG_WARN, kTag,
+        "ELF mapped, but no generated module is linked; execution skipped.");
+#endif
 }
 
 void on_start(ANativeActivity*) {
