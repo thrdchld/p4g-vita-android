@@ -1,6 +1,7 @@
 package io.github.p4grecomp;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.*;
 import java.io.*;
@@ -9,8 +10,8 @@ import java.nio.charset.StandardCharsets;
 public class VitaRecompActivity extends Activity {
     private TextView stageText,detailText;
     private ProgressBar progress;
-    private Button startButton,resolveButton;
-    private boolean running,libraryReady;
+    private Button startButton,resolveButton,exportButton;
+    private boolean running,libraryReady,exporting;
     private static native int runCommand(String[] args,String logPath);
 
     @Override protected void onCreate(Bundle state) {
@@ -34,10 +35,15 @@ public class VitaRecompActivity extends Activity {
         resolveButton.setText("Pulihkan nama import tanpa analisis ulang");
         resolveButton.setEnabled(libraryReady&&hasExistingAnalysis());
         LinearLayout.LayoutParams rbp=new LinearLayout.LayoutParams(-1,dp(48)); rbp.topMargin=dp(6); root.addView(resolveButton,rbp);
+        exportButton=new Button(this); P4gTheme.button(exportButton,false); exportButton.setAllCaps(false);
+        exportButton.setText("Kirim paket source hasil recompilasi");
+        exportButton.setEnabled(hasExistingAnalysis());
+        root.addView(exportButton,new LinearLayout.LayoutParams(-1,dp(48)));
         Button logs=new Button(this); P4gTheme.button(logs,false); logs.setAllCaps(false); logs.setText("Buka log diagnostik"); root.addView(logs,new LinearLayout.LayoutParams(-1,dp(46)));
         Button back=new Button(this); P4gTheme.button(back,false); back.setAllCaps(false); back.setText("Kembali"); root.addView(back,new LinearLayout.LayoutParams(-1,dp(46)));
         startButton.setOnClickListener(v->startAnalysis());
         resolveButton.setOnClickListener(v->resolveExistingImports());
+        exportButton.setOnClickListener(v->shareAnalysisBundle());
         logs.setOnClickListener(v->startActivity(new android.content.Intent(this,VitaLogsActivity.class)));
         back.setOnClickListener(v->finish()); setContentView(root);
     }
@@ -92,7 +98,44 @@ public class VitaRecompActivity extends Activity {
             try {if(log!=null)append(log,"\n[ANDROID] FAILED_STAGE="+stage+"\n[ANDROID] "+e+"\n");}catch(Exception ignored){}
             VitaGameInstaller.log(this,"ERROR","RECOMP_FAILED stage="+stage+" reason="+e);
             update(-1,"Recompilasi gagal",failure+"\n\nLog: "+(log==null?"tidak tersedia":log.getAbsolutePath()));
-        } finally {runOnUiThread(()->{running=false;startButton.setEnabled(libraryReady);resolveButton.setEnabled(libraryReady&&hasExistingAnalysis());});}
+        } finally {runOnUiThread(()->{running=false;startButton.setEnabled(libraryReady);resolveButton.setEnabled(libraryReady&&hasExistingAnalysis());if(exportButton!=null)exportButton.setEnabled(hasExistingAnalysis());});}
+    }
+
+    /**
+     * Creates one private, shareable ZIP from the already-generated recomp output.
+     * No VPK re-import, analysis, discovery, or emit step is run here.
+     */
+    private void shareAnalysisBundle() {
+        if (running || exporting) return;
+        exporting=true;
+        exportButton.setEnabled(false);
+        detailText.setText("Mengemas source C, import stubs, manifest, dan konfigurasi modul yang sudah ada…");
+        new Thread(() -> {
+            DiagnosticLogs.Exported bundle=null;
+            String failure=null;
+            try { bundle=DiagnosticLogs.exportAnalysis(getApplicationContext()); }
+            catch (Exception e) { failure=String.valueOf(e.getMessage()); }
+            final DiagnosticLogs.Exported result=bundle;
+            final String error=failure;
+            runOnUiThread(() -> {
+                exporting=false;
+                exportButton.setEnabled(hasExistingAnalysis());
+                if (isFinishing() || isDestroyed()) return;
+                if (error!=null) {
+                    showFailure("Paket source gagal dibuat",error);
+                    return;
+                }
+                Intent send=new Intent(Intent.ACTION_SEND);
+                send.setType("application/zip");
+                send.putExtra(Intent.EXTRA_STREAM,result.uri);
+                send.putExtra(Intent.EXTRA_SUBJECT,"P4G Vita recompilation source bundle");
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                send.setClipData(android.content.ClipData.newRawUri(result.name,result.uri));
+                startActivity(Intent.createChooser(send,"Kirim paket source P4G"));
+                detailText.setText("Paket siap dibagikan: "+result.name+
+                    "\\nBerisi source C, import stubs, konfigurasi module_start, manifest, dan imports.tsv. ELF/VPK asli tidak disertakan.");
+            });
+        },"P4G-source-export").start();
     }
 
     private boolean hasExistingAnalysis() {
