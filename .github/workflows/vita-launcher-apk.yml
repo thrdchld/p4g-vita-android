@@ -104,6 +104,10 @@ jobs:
           unzip -l "$apk" | grep -q 'classes.dex'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libvita_recomp_cli.so'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libp4g.so'
+          unzip -l "$apk" | grep -q 'assets/p4g-tcc-headers.zip'
+          unzip -p "$apk" assets/p4g-tcc-headers.zip > "$RUNNER_TEMP/p4g-tcc-headers.zip"
+          unzip -l "$RUNNER_TEMP/p4g-tcc-headers.zip" | grep -q 'tcc/android-include/math.h'
+          unzip -l "$RUNNER_TEMP/p4g-tcc-headers.zip" | grep -q 'vitarecomp/recomp_rt.h'
           unzip -p "$apk" lib/arm64-v8a/libp4g.so > "$RUNNER_TEMP/libp4g.so"
           strings "$RUNNER_TEMP/libp4g.so" | grep -q 'TCC_ANDROID_JIT_SMOKE'
           echo "PASS: original P4G launcher packaged with the ARM64 Vita host and embedded TinyCC runtime probe; no game module is embedded yet."
