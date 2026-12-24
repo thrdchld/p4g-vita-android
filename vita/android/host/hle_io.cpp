@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -148,8 +149,8 @@ extern "C" void vita_hle_sceIoGetstat(void) {
     std::string guest;if(!guest_string(r0,&guest)){fail(EFAULT);return;}
     fs::path path;if(!resolve(guest,false,&path)){fail(errno);return;}
     struct stat st{};if(stat(path.c_str(),&st)!=0){fail(errno);return;}
-    struct VitaStat {uint32_t mode,attr;uint64_t size;uint8_t rest[64];};
-    static_assert(sizeof(VitaStat)==80,"Vita stat prefix");
+    struct VitaStat {uint32_t mode,attr;uint64_t size;uint8_t rest[72];};
+    static_assert(sizeof(VitaStat)==0x58,"SceIoStat size");
     auto *out=static_cast<VitaStat*>(vita_mem_ptr(r1,sizeof(VitaStat)));
     if(!out){fail(EFAULT);return;}
     memset(out,0,sizeof(*out));

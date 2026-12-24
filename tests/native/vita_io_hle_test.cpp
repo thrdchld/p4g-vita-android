@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 #include <android/log.h>
 #include <cassert>
+#include <cerrno>
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
