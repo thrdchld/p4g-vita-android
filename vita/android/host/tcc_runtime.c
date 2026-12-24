@@ -17,6 +17,7 @@
 
 static TCCState *g_module_state;
 static char g_tcc_error[512];
+static void *g_host_handle;
 static void *g_libc_handle;
 static void *g_libm_handle;
 
@@ -148,6 +149,8 @@ static int hle_stub_definition(const char *line, char *symbol, size_t capacity) 
     return *p == '{';
 }
 
+static void *resolve_host_symbol(void *opaque, const char *name);
+
 /* Drop generated trap defaults only when the Android host already implements
  * that exact HLE symbol. Unimplemented imports keep their explicit trap body. */
 static int filter_dispatch(const char *source, const char *filtered) {
@@ -168,7 +171,7 @@ static int filter_dispatch(const char *source, const char *filtered) {
         }
         char symbol[160];
         if (hle_stub_definition(line, symbol, sizeof(symbol)) &&
-            dlsym(RTLD_DEFAULT, symbol) != NULL) {
+            resolve_host_symbol(NULL, symbol) != NULL) {
             depth = brace_delta(line);
             skipping = depth > 0;
             continue;
@@ -216,7 +219,19 @@ static int compile_object(const char *source, const char *object,
 
 static void *resolve_host_symbol(void *opaque, const char *name) {
     (void)opaque;
+    if (!g_host_handle) {
+        Dl_info info;
+        if (dladdr((void *)vita_tcc_android_smoke, &info) != 0 &&
+            info.dli_fname && info.dli_fname[0]) {
+            g_host_handle = dlopen(info.dli_fname, RTLD_NOW | RTLD_LOCAL);
+            if (!g_host_handle) {
+                __android_log_print(ANDROID_LOG_WARN, TCC_TAG,
+                    "Could not reopen host library for symbol lookup: %s", dlerror());
+            }
+        }
+    }
     void *symbol = dlsym(RTLD_DEFAULT, name);
+    if (!symbol && g_host_handle) symbol = dlsym(g_host_handle, name);
     if (!symbol && g_libc_handle) symbol = dlsym(g_libc_handle, name);
     if (!symbol && g_libm_handle) symbol = dlsym(g_libm_handle, name);
     return symbol;
