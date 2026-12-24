@@ -517,8 +517,25 @@ void start_module_loader(ANativeActivity* activity) {
             "Could not allocate module-loader context.");
         return;
     }
-    const int rc = pthread_create(&g_module_load_thread, nullptr,
+    // TinyCC parses and links thousands of generated functions on this
+    // worker. Android's default pthread stack can be too small for compiler
+    // parser/relocation depth, so reserve a bounded 4 MiB stack explicitly.
+    pthread_attr_t attributes;
+    int attr_rc = pthread_attr_init(&attributes);
+    if (attr_rc == 0) {
+        attr_rc = pthread_attr_setstacksize(&attributes, 4u * 1024u * 1024u);
+    }
+    if (attr_rc != 0) {
+        if (attr_rc == 0) pthread_attr_destroy(&attributes);
+        delete context;
+        g_module_load_running.store(false, std::memory_order_release);
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "Could not configure module-loader worker stack: pthread attr rc=%d.", attr_rc);
+        return;
+    }
+    const int rc = pthread_create(&g_module_load_thread, &attributes,
                                   module_load_worker, context);
+    pthread_attr_destroy(&attributes);
     if (rc != 0) {
         delete context;
         g_module_load_running.store(false, std::memory_order_release);
