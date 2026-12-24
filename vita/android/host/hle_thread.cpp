@@ -37,10 +37,19 @@ struct GuestThread {
     GuestCpuContext context;
 };
 
+
+struct MutexObject { bool used; int id, owner, lockCount, attr; pthread_mutex_t mutex; pthread_cond_t condition; };
+struct SemaObject { bool used; int id, count, maxCount; pthread_mutex_t mutex; pthread_cond_t condition; };
+struct EventObject { bool used; int id, attr; uint32_t bits; pthread_mutex_t mutex; pthread_cond_t condition; };
+
 static pthread_mutex_t g_guestExecutionMutex=PTHREAD_MUTEX_INITIALIZER;
 static GuestThread g_mainThread={};
 static GuestThread g_threads[MAX_GUEST_THREADS]={};
 static int g_nextThreadId=0x100;
+static int g_nextMutexId=0x200, g_nextSemaId=0x300, g_nextEventId=0x400;
+static MutexObject g_mutexes[32]={};
+static SemaObject g_semas[32]={};
+static EventObject g_events[32]={};
 static bool g_mainSyncInitialized=false;
 static thread_local GuestThread* g_currentThread=nullptr;
 
@@ -76,6 +85,77 @@ static void finishThread(GuestThread* t,int status) {
     if(!t->finished){t->exitStatus=status;t->finished=true;pthread_cond_broadcast(&t->condition);}
     pthread_mutex_unlock(&t->mutex);
 }
+
+template <typename Predicate, typename OnSuccess>
+static bool waitWithGuestYield(pthread_mutex_t* mutex,pthread_cond_t* condition,
+                               bool hasTimeout,uint32_t timeoutUs,
+                               Predicate predicate,OnSuccess onSuccess) {
+    GuestCpuContext caller;
+    saveContext(&caller);
+    pthread_mutex_unlock(&g_guestExecutionMutex);
+    pthread_mutex_lock(mutex);
+    int waitResult=0;
+    if(hasTimeout&&timeoutUs==0&&!predicate()) waitResult=ETIMEDOUT;
+    else if(hasTimeout) {
+        timespec deadline{};
+        clock_gettime(CLOCK_REALTIME,&deadline);
+        uint64_t ns=static_cast<uint64_t>(deadline.tv_nsec)+static_cast<uint64_t>(timeoutUs)*1000ull;
+        deadline.tv_sec+=static_cast<time_t>(ns/1000000000ull);
+        deadline.tv_nsec=static_cast<long>(ns%1000000000ull);
+        while(!predicate()&&waitResult==0)
+            waitResult=pthread_cond_timedwait(condition,mutex,&deadline);
+    } else {
+        while(!predicate()) pthread_cond_wait(condition,mutex);
+    }
+    bool matched=predicate();
+    if(matched) onSuccess();
+    pthread_mutex_unlock(mutex);
+    pthread_mutex_lock(&g_guestExecutionMutex);
+    restoreContext(&caller);
+    return matched&&waitResult==0;
+}
+static uint32_t timeoutValue(uint32_t guestPointer) {
+    return guestPointer?vita_read32(guestPointer):0;
+}
+template <typename T>
+static T* allocateSyncObject(T* objects,unsigned count,int* nextId) {
+    for(unsigned i=0;i<count;i++) {
+        T* object=&objects[i];
+        if(object->used) continue;
+        memset(object,0,sizeof(*object));
+        if(pthread_mutex_init(&object->mutex,nullptr)!=0) return nullptr;
+        if(pthread_cond_init(&object->condition,nullptr)!=0) {
+            pthread_mutex_destroy(&object->mutex);
+            return nullptr;
+        }
+        object->used=true;
+        object->id=(*nextId)++;
+        return object;
+    }
+    return nullptr;
+}
+template <typename T>
+static void deleteSyncObject(T* object) {
+    pthread_cond_destroy(&object->condition);
+    pthread_mutex_destroy(&object->mutex);
+    memset(object,0,sizeof(*object));
+}
+static MutexObject* findMutex(uint32_t id) {
+    for(auto& object:g_mutexes) if(object.used&&object.id==static_cast<int>(id)) return &object;
+    return nullptr;
+}
+static SemaObject* findSema(uint32_t id) {
+    for(auto& object:g_semas) if(object.used&&object.id==static_cast<int>(id)) return &object;
+    return nullptr;
+}
+static EventObject* findEvent(uint32_t id) {
+    for(auto& object:g_events) if(object.used&&object.id==static_cast<int>(id)) return &object;
+    return nullptr;
+}
+static bool eventMatches(uint32_t current,uint32_t pattern,uint32_t waitType) {
+    return (waitType&1u)?((current&pattern)!=0):((current&pattern)==pattern);
+}
+
 static void* guestThreadMain(void* opaque) {
     GuestThread* t=static_cast<GuestThread*>(opaque);
     pthread_mutex_lock(&g_guestExecutionMutex);g_currentThread=t;restoreContext(&t->context);
@@ -191,6 +271,175 @@ extern "C" void vita_hle_sceKernelGetSystemTimeWide(void) {
 extern "C" void vita_hle_sceKernelGetSystemTimeLow(void){r0=static_cast<uint32_t>(monotonicMicroseconds());}
 extern "C" void vita_hle_sceKernelGetProcessTimeWide(void){vita_hle_sceKernelGetSystemTimeWide();}
 extern "C" void vita_hle_sceKernelGetProcessId(void){r0=1;}
+
+
+extern "C" void vita_hle_sceKernelCreateMutex(void) {
+    int initCount=static_cast<int>(r2);
+    if(initCount<0||initCount>1){r0=HLE_ERROR;return;}
+    MutexObject* m=allocateSyncObject(g_mutexes,32,&g_nextMutexId);
+    if(!m){r0=HLE_ERROR;return;}
+    m->attr=static_cast<int>(r1);
+    m->owner=initCount?(g_currentThread?g_currentThread->id:1):0;
+    m->lockCount=initCount;
+    r0=static_cast<uint32_t>(m->id);
+}
+extern "C" void vita_hle_sceKernelDeleteMutex(void) {
+    MutexObject* m=findMutex(r0);
+    if(!m){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&m->mutex);
+    bool locked=m->lockCount!=0;
+    pthread_mutex_unlock(&m->mutex);
+    if(locked){r0=HLE_ERROR;return;}
+    deleteSyncObject(m);r0=0;
+}
+extern "C" void vita_hle_sceKernelLockMutex(void) {
+    uint32_t id=r0;int count=static_cast<int>(r1);uint32_t timeoutPointer=r2;
+    MutexObject* m=findMutex(id);int owner=g_currentThread?g_currentThread->id:1;
+    if(!m||count<=0){r0=HLE_ERROR;return;}
+    bool ok=waitWithGuestYield(&m->mutex,&m->condition,timeoutPointer!=0,
+        timeoutValue(timeoutPointer),[&](){return m->owner==0||m->owner==owner;},
+        [&](){m->owner=owner;m->lockCount+=count;});
+    r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelLockMutexCB(void){vita_hle_sceKernelLockMutex();}
+extern "C" void vita_hle_sceKernelTryLockMutex(void) {
+    MutexObject* m=findMutex(r0);int count=static_cast<int>(r1);
+    int owner=g_currentThread?g_currentThread->id:1;
+    if(!m||count<=0){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&m->mutex);
+    bool ok=m->owner==0||m->owner==owner;
+    if(ok){m->owner=owner;m->lockCount+=count;}
+    pthread_mutex_unlock(&m->mutex);r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelUnlockMutex(void) {
+    MutexObject* m=findMutex(r0);int count=static_cast<int>(r1);
+    int owner=g_currentThread?g_currentThread->id:1;
+    if(!m||count<=0){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&m->mutex);
+    bool ok=m->owner==owner&&m->lockCount>=count;
+    if(ok){m->lockCount-=count;if(m->lockCount==0){m->owner=0;pthread_cond_broadcast(&m->condition);}}
+    pthread_mutex_unlock(&m->mutex);r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelCancelMutex(void) {
+    MutexObject* m=findMutex(r0);int newCount=static_cast<int>(r1);uint32_t waiters=r2;
+    if(!m||newCount<0){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&m->mutex);m->lockCount=newCount;
+    m->owner=newCount?(g_currentThread?g_currentThread->id:1):0;
+    pthread_cond_broadcast(&m->condition);pthread_mutex_unlock(&m->mutex);
+    if(waiters)vita_write32(waiters,0);r0=0;
+}
+extern "C" void vita_hle_sceKernelCloseMutex(void){vita_hle_sceKernelDeleteMutex();}
+extern "C" void vita_hle_sceKernelOpenMutex(void){r0=HLE_ERROR;}
+
+extern "C" void vita_hle_sceKernelCreateSema(void) {
+    int initial=static_cast<int>(r2),maximum=static_cast<int>(r3);
+    if(initial<0||maximum<=0||initial>maximum){r0=HLE_ERROR;return;}
+    SemaObject* sema=allocateSyncObject(g_semas,32,&g_nextSemaId);
+    if(!sema){r0=HLE_ERROR;return;}
+    sema->count=initial;sema->maxCount=maximum;r0=static_cast<uint32_t>(sema->id);
+}
+extern "C" void vita_hle_sceKernelDeleteSema(void) {
+    SemaObject* sema=findSema(r0);if(!sema){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&sema->mutex);bool waiters=false;
+    pthread_mutex_unlock(&sema->mutex);
+    (void)waiters;deleteSyncObject(sema);r0=0;
+}
+extern "C" void vita_hle_sceKernelSignalSema(void) {
+    SemaObject* sema=findSema(r0);int signal=static_cast<int>(r1);
+    if(!sema||signal<=0){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&sema->mutex);
+    bool ok=sema->count<=sema->maxCount-signal;
+    if(ok){sema->count+=signal;pthread_cond_broadcast(&sema->condition);}
+    pthread_mutex_unlock(&sema->mutex);r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelWaitSema(void) {
+    uint32_t id=r0;int count=static_cast<int>(r1);uint32_t timeoutPointer=r2;
+    SemaObject* sema=findSema(id);if(!sema||count<=0){r0=HLE_ERROR;return;}
+    bool ok=waitWithGuestYield(&sema->mutex,&sema->condition,timeoutPointer!=0,
+        timeoutValue(timeoutPointer),[&](){return sema->count>=count;},
+        [&](){sema->count-=count;});
+    r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelWaitSemaCB(void){vita_hle_sceKernelWaitSema();}
+extern "C" void vita_hle_sceKernelPollSema(void) {
+    SemaObject* sema=findSema(r0);int count=static_cast<int>(r1);
+    if(!sema||count<=0){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&sema->mutex);bool ok=sema->count>=count;
+    if(ok)sema->count-=count;pthread_mutex_unlock(&sema->mutex);r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelCancelSema(void) {
+    SemaObject* sema=findSema(r0);int newCount=static_cast<int>(r1);uint32_t waiters=r2;
+    if(!sema||newCount<0||newCount>sema->maxCount){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&sema->mutex);sema->count=newCount;
+    pthread_cond_broadcast(&sema->condition);pthread_mutex_unlock(&sema->mutex);
+    if(waiters)vita_write32(waiters,0);r0=0;
+}
+extern "C" void vita_hle_sceKernelOpenSema(void){r0=HLE_ERROR;}
+extern "C" void vita_hle_sceKernelCloseSema(void){vita_hle_sceKernelDeleteSema();}
+
+extern "C" void vita_hle_sceKernelCreateEventFlag(void) {
+    EventObject* event=allocateSyncObject(g_events,32,&g_nextEventId);
+    if(!event){r0=HLE_ERROR;return;}
+    event->attr=static_cast<int>(r1);event->bits=r2;r0=static_cast<uint32_t>(event->id);
+}
+extern "C" void vita_hle_sceKernelSetEventFlag(void) {
+    EventObject* event=findEvent(r0);if(!event){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&event->mutex);event->bits|=r1;
+    pthread_cond_broadcast(&event->condition);pthread_mutex_unlock(&event->mutex);r0=0;
+}
+extern "C" void vita_hle_sceKernelClearEventFlag(void) {
+    EventObject* event=findEvent(r0);if(!event){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&event->mutex);event->bits&=r1;
+    pthread_mutex_unlock(&event->mutex);r0=0;
+}
+extern "C" void vita_hle_sceKernelPollEventFlag(void) {
+    EventObject* event=findEvent(r0);uint32_t pattern=r1,waitType=r2,outPointer=r3;
+    if(!event){r0=HLE_ERROR;return;}
+    pthread_mutex_lock(&event->mutex);bool ok=eventMatches(event->bits,pattern,waitType);
+    uint32_t matched=event->bits;
+    if(ok){if(waitType&2u)event->bits=0;else if(waitType&4u)event->bits&=~pattern;}
+    pthread_mutex_unlock(&event->mutex);
+    if(ok&&outPointer)vita_write32(outPointer,matched);r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelWaitEventFlag(void) {
+    uint32_t id=r0,pattern=r1,waitType=r2,outPointer=r3;
+    uint32_t timeoutPointer=vita_read32(sp);
+    EventObject* event=findEvent(id);if(!event){r0=HLE_ERROR;return;}
+    uint32_t matched=0;
+    bool ok=waitWithGuestYield(&event->mutex,&event->condition,timeoutPointer!=0,
+        timeoutValue(timeoutPointer),[&](){return eventMatches(event->bits,pattern,waitType);},
+        [&](){matched=event->bits;if(waitType&2u)event->bits=0;else if(waitType&4u)event->bits&=~pattern;});
+    if(ok&&outPointer)vita_write32(outPointer,matched);r0=ok?0:HLE_ERROR;
+}
+extern "C" void vita_hle_sceKernelWaitEventFlagCB(void){vita_hle_sceKernelWaitEventFlag();}
+extern "C" void vita_hle_sceKernelDeleteEventFlag(void) {
+    EventObject* event=findEvent(r0);if(!event){r0=HLE_ERROR;return;}
+    deleteSyncObject(event);r0=0;
+}
+
+
+
+/** Host-only sync smoke: the worker signals a semaphore before returning. */
+extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
+    if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
+    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main();
+    r0=0x81000020u;r1=0;r2=0;r3=1;vita_hle_sceKernelCreateSema();
+    uint32_t semaId=r0;
+    if(semaId<0x300u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
+    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=0x1000u;vita_hle_sceKernelCreateThreadForUser();
+    uint32_t threadId=r0;
+    if(threadId<0x100u){r0=semaId;vita_hle_sceKernelDeleteSema();vita_hle_thread_leave_main();vita_mem_free();return -1;}
+    r0=threadId;r1=0;r2=semaId;vita_hle_sceKernelStartThread();
+    if(r0!=0){r0=threadId;vita_hle_sceKernelDeleteThread();r0=semaId;vita_hle_sceKernelDeleteSema();vita_hle_thread_leave_main();vita_mem_free();return -1;}
+    r0=semaId;r1=1;r2=0;vita_hle_sceKernelWaitSema();
+    uint32_t semaWaitResult=r0;
+    r0=threadId;r1=0;r2=0;vita_hle_sceKernelWaitThreadEnd();
+    uint32_t threadWaitResult=r0;
+    r0=threadId;vita_hle_sceKernelDeleteThread();uint32_t threadDeleteResult=r0;
+    r0=semaId;vita_hle_sceKernelDeleteSema();uint32_t semaDeleteResult=r0;
+    vita_hle_thread_leave_main();vita_mem_free();
+    return semaWaitResult==0&&threadWaitResult==0&&threadDeleteResult==0&&semaDeleteResult==0?0:-1;
+}
 
 /** CI-only real-thread smoke using a synthetic translated entry point. */
 extern "C" int vita_hle_thread_smoke(uint32_t entry) {
