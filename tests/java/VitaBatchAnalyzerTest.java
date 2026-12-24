@@ -49,6 +49,9 @@ public final class VitaBatchAnalyzerTest {
         check(result.mainTrapped==3,"trap metric "+result.mainTrapped);
         check(new File(out,"recomp_funcs.c").isFile(),"main output missing");
         check(new File(out,"modules.tsv").isFile(),"manifest missing");
+        check(new File(out,"vita_imports.tsv").isFile(),"main Vita import inventory missing");
+        check(new File(out,"vita_exports.tsv").isFile(),"main Vita export inventory missing");
+        check(new File(out,"vita_module_link_plan.tsv").isFile(),"cross-module link plan missing");
         check(commands.stream().noneMatch(s->s.contains("encrypted")&&s.startsWith("cover")),"encrypted module entered decoder");
         check(commands.stream().filter(s->s.startsWith("emit:")).count()==3,"expected three emit commands");
         System.out.println("PASS: main-first batch analysis, SELF extraction, ELF module, encrypted-module skip, metrics and manifest");
