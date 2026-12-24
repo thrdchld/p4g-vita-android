@@ -401,7 +401,9 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
         object_count++;
         __android_log_print(ANDROID_LOG_INFO, TCC_TAG,
             "TCC_OBJECT_COMPILE_START index=%d/%d file=%s",
-            i + 1, source_count + 1, i < source_count ? "recomp_funcs_part"\n                : (i == source_count ? "dispatch" : "import_stubs"));
+            i + 1, source_count + 2,
+            i < source_count ? "recomp_funcs_part"
+                : (i == source_count ? "dispatch" : "import_stubs"));
         result = compile_object(source, object_path, tcc_root, vita_include);
         if (result != 0) break;
     }
@@ -432,8 +434,9 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
             g_module_state = link;
             link = NULL;
             __android_log_print(ANDROID_LOG_INFO, TCC_TAG,
-                "TCC_MODULE_READY entry=0x%08X init_array=0x%08X count=%u units=%d objects=%d",
-                *entry, *init_addr, *init_count, source_count, object_count);
+                "TCC_MODULE_READY entry=0x%08X init_array=0x%08X count=%u units=%d objects=%d imports_fallback=%d imports_host=%d",
+                *entry, *init_addr, *init_count, source_count, object_count,
+                fallback_imports, host_imports);
         }
     }
     if (link) tcc_delete(link);
