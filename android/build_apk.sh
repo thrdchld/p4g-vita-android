@@ -103,7 +103,9 @@ if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
         exports="$priv/vita-host-exports.txt"
         echo "Inspecting dynamic exports required by the in-process TinyCC linker."
         "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" > "$exports"
-        for symbol in vita_read32 vita_write32 vita_trap_import vita_hle_sceKernelCreateThread \
+        for symbol in vita_read32 vita_write32 vita_trap_import \
+                      vita_hle_sceKernelCreateThread vita_hle_malloc vita_hle_free \
+                      vita_hle___cxa_atexit vita_hle___cxa_guard_acquire \
                       vita_tcc_compile_module vita_dispatch_init r0 sp flag_n; do
             if ! grep -q "$symbol" "$exports"; then
                 echo "ERROR: required dynamic symbol is missing: $symbol" >&2
