@@ -37,8 +37,9 @@ already-generated C and import stubs. It does not rerun `cover`, `discover`,
 or `emit`.
 
 The source exporter also creates `vita_module_config.h` from the already
-extracted `eboot.elf` when that header is missing. This avoids repeating the
-long analysis pass just to recover `module_start` and `.init_array` metadata.
+extracted `eboot.elf` when that header is missing. It adds `imports.tsv` by
+reading the existing import stubs, so the firmware API inventory can be reviewed
+without rerunning analysis or sharing the full C bundle.
 
 ## Private build of the original launcher with the game module
 
@@ -64,8 +65,10 @@ VITA_NID_DB_DIR=/path/to/vita-headers/db/360 \
 bash android/build_apk.sh --game p4g
 ```
 
-Do not set `LAUNCHER_ONLY=1` for this build. The script builds the Vita host
-and packages it as `lib/arm64-v8a/libp4g.so` in the existing
+Do not set `LAUNCHER_ONLY=1` for this build. The script automatically splits
+the large generated C file into 1,000-function translation units and keeps the
+dispatch table separate, reducing peak compiler memory. It then builds the Vita
+host and packages it as `lib/arm64-v8a/libp4g.so` in the existing
 `io.github.p4grecomp` APK. It does not create a second game app. The generated
 C is game-derived material: keep the export and resulting APK private, and do
 not upload them to this public repository or its CI.
@@ -90,3 +93,16 @@ application to install for playing P4G.
 - [vitasdk/vita-headers](https://github.com/vitasdk/vita-headers), pinned
   MIT-licensed NID database.
 - [Vita HLE design notes](https://github.com/sp00nznet/vitarecomp/blob/6ed4a5c59045706292c8ec03dfe5207ecc4033a4/docs/HLE.md).
+
+
+## Persistent APK signing
+
+GitHub-hosted runners do not guarantee that a debug signing key survives between
+builds. To make a new APK install over an already-installed build, create one
+private keystore and configure these repository Actions secrets:
+`P4G_SIGNING_KEYSTORE_B64`, `P4G_SIGNING_KEYSTORE_PASSWORD`,
+`P4G_SIGNING_KEY_ALIAS`, and `P4G_SIGNING_KEY_PASSWORD`. The workflow uses
+that key when present; otherwise it falls back to the temporary runner debug
+key. Never commit the keystore or its passwords. A key change still requires a
+one-time reinstall, so back up the app's `files/vita` directory before
+migrating an existing installation.

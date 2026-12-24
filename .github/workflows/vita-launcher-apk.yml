@@ -56,6 +56,30 @@ jobs:
           git -C "$RUNNER_TEMP/vita-headers" checkout --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/vita-headers" rev-parse HEAD)" = "c00157c2abd6dfa05c126e7f2f4efb29e8431ba6"
 
+      - name: Load optional persistent P4G signing identity
+        env:
+          P4G_SIGNING_KEYSTORE_B64: ${{ secrets.P4G_SIGNING_KEYSTORE_B64 }}
+          P4G_SIGNING_KEYSTORE_PASSWORD: ${{ secrets.P4G_SIGNING_KEYSTORE_PASSWORD }}
+          P4G_SIGNING_KEY_ALIAS: ${{ secrets.P4G_SIGNING_KEY_ALIAS }}
+          P4G_SIGNING_KEY_PASSWORD: ${{ secrets.P4G_SIGNING_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${P4G_SIGNING_KEYSTORE_B64:-}" ]; then
+            echo "No persistent signing secret configured; using the runner's debug key."
+            exit 0
+          fi
+          : "${P4G_SIGNING_KEYSTORE_PASSWORD:?Missing P4G_SIGNING_KEYSTORE_PASSWORD secret}"
+          : "${P4G_SIGNING_KEY_ALIAS:?Missing P4G_SIGNING_KEY_ALIAS secret}"
+          : "${P4G_SIGNING_KEY_PASSWORD:?Missing P4G_SIGNING_KEY_PASSWORD secret}"
+          mkdir -p "$RUNNER_TEMP/p4g-signing"
+          printf '%s' "$P4G_SIGNING_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/p4g-signing/p4g.keystore"
+          chmod 600 "$RUNNER_TEMP/p4g-signing/p4g.keystore"
+          echo "P4G_SIGNING_KEYSTORE=$RUNNER_TEMP/p4g-signing/p4g.keystore" >> "$GITHUB_ENV"
+          echo "P4G_SIGNING_KEYSTORE_PASSWORD=$P4G_SIGNING_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "P4G_SIGNING_KEY_ALIAS=$P4G_SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "P4G_SIGNING_KEY_PASSWORD=$P4G_SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+
       - name: Build APK from the fork's original Android app
         run: |
           set -euo pipefail

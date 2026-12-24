@@ -150,14 +150,26 @@ PY
     (cd "$st" && zip -q -j "$out/base.apk" classes.dex)
     if find "$out/lib" -type f -print -quit | grep -q .; then (cd "$out" && zip -q -r -9 base.apk lib); fi
     "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"
-    mkdir -p "$HOME/.android"
-    if [ ! -f "$HOME/.android/debug.keystore" ]; then
-        keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android \
-            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+    if [ -n "${P4G_SIGNING_KEYSTORE:-}" ]; then
+        test -f "$P4G_SIGNING_KEYSTORE"
+        : "${P4G_SIGNING_KEYSTORE_PASSWORD:?P4G_SIGNING_KEYSTORE_PASSWORD is required with P4G_SIGNING_KEYSTORE}"
+        : "${P4G_SIGNING_KEY_ALIAS:?P4G_SIGNING_KEY_ALIAS is required with P4G_SIGNING_KEYSTORE}"
+        : "${P4G_SIGNING_KEY_PASSWORD:?P4G_SIGNING_KEY_PASSWORD is required with P4G_SIGNING_KEYSTORE}"
+        "$bt/apksigner" sign --ks "$P4G_SIGNING_KEYSTORE" \
+            --ks-pass "pass:$P4G_SIGNING_KEYSTORE_PASSWORD" \
+            --key-pass "pass:$P4G_SIGNING_KEY_PASSWORD" \
+            --ks-key-alias "$P4G_SIGNING_KEY_ALIAS" \
+            --out "$out/$game.apk" "$out/aligned.apk"
+    else
+        mkdir -p "$HOME/.android"
+        if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android \
+                -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+        fi
+        "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+            --out "$out/$game.apk" "$out/aligned.apk"
     fi
-    "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
-        --out "$out/$game.apk" "$out/aligned.apk"
     "$bt/apksigner" verify "$out/$game.apk"
     echo "APK: $out/$game.apk ($(du -h "$out/$game.apk" | cut -f1))"
     if [ "$install" = 1 ]; then "$sdk/platform-tools/adb" install -r "$out/$game.apk"; fi
