@@ -88,20 +88,27 @@ int main(int argc, char **argv) {
     make_path(path, sizeof(path), parts, "recomp_funcs_000.c");
     write_file(path,
         "#include \"vitarecomp/cpu.h\"\n"
-        "void vita_func_81000080(void) { r0 = 42; }\n");
+        "extern void vita_func_810000A0(void);\n"
+        "void vita_func_81000080(void) { vita_func_810000A0(); }\n");
+    make_path(path, sizeof(path), parts, "recomp_funcs_001.c");
+    write_file(path,
+        "#include \"vitarecomp/cpu.h\"\n"
+        "void vita_func_810000A0(void) { r0 = 42; }\n");
     make_path(path, sizeof(path), module, "recomp_funcs_dispatch.c");
     write_file(path,
         "#include \"vitarecomp/dispatch.h\"\n"
         "extern void vita_func_81000080(void);\n"
+        "extern void vita_func_810000A0(void);\n"
         "extern void vita_hle_sceKernelGetProcessId(void);\n"
         "extern void vita_hle_nid_DEADBEEF(void);\n"
         "static const vita_dispatch_entry vita_functions[] = {\n"
         " { 0x81000080u, vita_func_81000080 },\n"
         " { 0x81000090u, vita_hle_sceKernelGetProcessId },\n"
-        " { 0x810000A0u, vita_hle_nid_DEADBEEF },\n"
+        " { 0x810000A0u, vita_func_810000A0 },\n"
+        " { 0x810000B0u, vita_hle_nid_DEADBEEF },\n"
         "};\n"
         "void vita_register_functions(void) {\n"
-        " vita_dispatch_init(vita_functions, 3);\n"
+        " vita_dispatch_init(vita_functions, 4);\n"
         "}\n");
     make_path(path, sizeof(path), imports, "vita_hle_sceKernelGetProcessId.c");
     write_file(path,
@@ -126,7 +133,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     if (entry != 0x81000080u || init_address != 0 || init_count != 0 ||
-        !g_table || g_count != 3) {
+        !g_table || g_count != 4) {
         fprintf(stderr, "module metadata/dispatch registration mismatch\n");
         return 1;
     }
@@ -134,7 +141,7 @@ int main(int argc, char **argv) {
     if (r0 != 42) { fprintf(stderr, "translated function returned %u\n", r0); return 1; }
     r0 = 0; vita_dispatch(0, 0x81000090u);
     if (r0 != 77) { fprintf(stderr, "host HLE override did not win: %u\n", r0); return 1; }
-    vita_dispatch(0, 0x810000A0u);
+    vita_dispatch(0, 0x810000B0u);
     if (g_traps != 1) { fprintf(stderr, "missing import fallback did not trap exactly once\n"); return 1; }
 
     vita_tcc_module_release();
