@@ -55,6 +55,18 @@ if [ "$skip_native" = 0 ]; then cmake --build "$build" --target "$game"; fi
 
 rm -rf "$out"
 mkdir -p "$out/lib/arm64-v8a"
+if [ "$game" = "p4g" ]; then
+    : "${VITARECOMP_SOURCE_DIR:?VITARECOMP_SOURCE_DIR must point to the pinned vitarecomp checkout}"
+    cmake -S "$root/vita" -B "$priv/vita-cli-build" \
+        -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+        -DVITARECOMP_SOURCE_DIR="$VITARECOMP_SOURCE_DIR" \
+        -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$priv/vita-cli-build" --target vita_recomp_cli --parallel 2
+    test -s "$priv/vita-cli-build/libvita_recomp_cli.so"
+    "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded \
+        -o "$out/lib/arm64-v8a/libvita_recomp_cli.so" "$priv/vita-cli-build/libvita_recomp_cli.so"
+fi
 if [ "$skip_native" = 0 ]; then
     "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded -o "$out/lib/arm64-v8a/lib$game.so" "$build/lib$game.so"
 fi

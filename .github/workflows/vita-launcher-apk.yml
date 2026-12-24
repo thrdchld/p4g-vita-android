@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/vita-launcher-apk.yml'
+      - 'vita/**'
       - 'android/build_apk.sh'
       - 'android/res/**'
       - 'games/p4g/AndroidManifest.xml'
@@ -35,16 +36,27 @@ jobs:
       - name: Install Android build tools
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
 
+      - name: Fetch pinned Vita recompiler source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init "$RUNNER_TEMP/vitarecomp"
+          git -C "$RUNNER_TEMP/vitarecomp" remote add origin https://github.com/sp00nznet/vitarecomp.git
+          git -C "$RUNNER_TEMP/vitarecomp" fetch --depth 1 origin 6ed4a5c59045706292c8ec03dfe5207ecc4033a4
+          git -C "$RUNNER_TEMP/vitarecomp" checkout --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/vitarecomp" rev-parse HEAD)" = "6ed4a5c59045706292c8ec03dfe5207ecc4033a4"
+
       - name: Build APK from the fork's original Android app
         run: |
           set -euo pipefail
-          LAUNCHER_ONLY=1 bash android/build_apk.sh --game p4g
+          VITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" LAUNCHER_ONLY=1 bash android/build_apk.sh --game p4g
           apk='private/p4g/apk/p4g.apk'
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "package: name='io.github.p4grecomp'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "launchable-activity: name='io.github.p4grecomp.Launcher'"
           unzip -l "$apk" | grep -q 'classes.dex'
-          echo "PASS: original P4G launcher packaged; no standalone NativeActivity shell."
+          unzip -l "$apk" | grep -q 'lib/arm64-v8a/libvita_recomp_cli.so'
+          echo "PASS: original P4G launcher packaged with the on-device Vita static recompiler CLI."
 
       - name: Upload installable launcher APK
         uses: actions/upload-artifact@v4
