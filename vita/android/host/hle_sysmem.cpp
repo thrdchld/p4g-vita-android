@@ -123,6 +123,8 @@ static bool allocateArenaRange(uint32_t size,uint32_t alignment,uint32_t* baseOu
     return false;
 }
 static uint32_t createMemBlock(uint32_t type,uint32_t size,uint32_t alignment) {
+    if(size==0||size>0xFFFFF000u)return SYSMEM_ERROR;
+    size=(size+0xFFFu)&~0xFFFu;
     GuestMemBlock* slot=nullptr;
     for(auto& block:g_memblocks)if(!block.used){slot=&block;break;}
     if(!slot)return SYSMEM_ERROR;
@@ -238,6 +240,12 @@ extern "C" int vita_hle_sysmem_smoke(void) {
     if(r0!=0){vita_mem_free();vita_hle_sysmem_reset();return -1;}
     r0=freeInfo;vita_hle_sceKernelGetFreeMemorySize();uint32_t freeAfter=vita_read32(freeInfo+4u);
     r0=base;r1=0x100u;vita_hle_sceKernelFindMemBlockByAddr();bool noLongerFound=r0==SYSMEM_ERROR;
+    r0=0x82000020u;r1=MEMBLOCK_USER_MAIN_RW;r2=0x4000u;r3=opt;
+    vita_hle_sceKernelAllocMemBlock();uint32_t reusedId=r0;
+    r0=reusedId;r1=out;vita_hle_sceKernelGetMemBlockBase();uint32_t reusedBase=vita_read32(out);
+    r0=reusedId;vita_hle_sceKernelFreeMemBlock();
+    r0=freeInfo;vita_hle_sceKernelGetFreeMemorySize();uint32_t freeAfterReuse=vita_read32(freeInfo+4u);
     vita_mem_free();vita_hle_sysmem_reset();
-    return freeAllocated<freeBefore&&freeAfter==freeBefore&&noLongerFound?0:-1;
+    return freeAllocated<freeBefore&&freeAfter==freeBefore&&noLongerFound&&
+        reusedId>=0x500u&&reusedBase==base&&freeAfterReuse==freeBefore?0:-1;
 }
