@@ -17,8 +17,9 @@ void vita_register_functions(void);
 int vita_tcc_android_smoke(void);
 int vita_tcc_compile_module(const char* moduleDir, const char* tccRoot,
                             const char* vitaInclude, uint32_t* entry,
-                            uint32_t* initArrayAddress, uint32_t* initArrayCount,
-                            char* error, size_t errorCapacity);
+                            uint32_t* moduleGp, uint32_t* initArrayAddress,
+                            uint32_t* initArrayCount, char* error,
+                            size_t errorCapacity);
 void vita_tcc_module_release(void);
 #endif
 void vita_hle_thread_enter_main(uint32_t stackBase, uint32_t stackSize, uint32_t entry);
@@ -29,6 +30,9 @@ int vita_hle_thread_has_active_workers(void);
 void vita_hle_thread_reset(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
+#endif
+#ifndef VITA_MODULE_GP_VALUE
+#define VITA_MODULE_GP_VALUE 0u
 #endif
 #ifndef VITA_INIT_ARRAY_ADDR
 #define VITA_INIT_ARRAY_ADDR 0u
@@ -346,6 +350,9 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
     vita_register_functions();
     vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
                                VITA_MODULE_START_ADDR);
+    r9 = VITA_MODULE_GP_VALUE;
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Vita module GP register initialized to 0x%08X.", r9);
     if (VITA_INIT_ARRAY_COUNT > 0) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "Running %u static constructor(s) from .init_array at 0x%08X.",
@@ -423,12 +430,13 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         return;
     }
 
-    uint32_t moduleStart = 0, initArrayAddress = 0, initArrayCount = 0;
+    uint32_t moduleStart = 0, moduleGp = 0;
+    uint32_t initArrayAddress = 0, initArrayCount = 0;
     char compileError[512] = {};
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "TCC_MODULE_BUILD_START: compiling generated C in bounded object units.");
     if (vita_tcc_compile_module(moduleDir, tccRoot, vitaInclude,
-            &moduleStart, &initArrayAddress, &initArrayCount,
+            &moduleStart, &moduleGp, &initArrayAddress, &initArrayCount,
             compileError, sizeof(compileError)) != 0) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
             "TCC_MODULE_BUILD_FAILED: %s", compileError);
@@ -441,6 +449,9 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
 
     vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
                                moduleStart);
+    r9 = moduleGp;
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Vita module GP register initialized to 0x%08X.", r9);
     if (initArrayCount > 0) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "Running %u static constructor(s) from .init_array at 0x%08X.",
