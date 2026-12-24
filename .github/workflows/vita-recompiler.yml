@@ -33,7 +33,7 @@ jobs:
       - name: Set up Android NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platforms;android-35,build-tools;35.0.0'
+          packages: |\n            platforms;android-35\n            build-tools;35.0.0
 
       - name: Install Android NDK
         run: sdkmanager 'ndk;28.2.13676358'
