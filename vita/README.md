@@ -29,4 +29,4 @@ cmake -S vita -B build/vita-android \
 cmake --build build/vita-android --target vita_android_host
 ```
 
-The native build output is `libvita_android_host.so`. Package it with `bash vita/android/build_apk.sh <path-to-so> <output.apk>`. The APK is signed with a temporary CI/debug key and is not a release-signed app. Game files, generated code, keys, and private assets are not needed for this target and must not be added to public CI.
+The native build output is `libvita_android_host.so`. Package it with `bash vita/android/build_apk.sh <path-to-so> <output.apk>`. The APK is signed with a temporary CI/debug key and is not a release-signed app. CI uploads it as the `vita-android-host-debug-apk` artifact for a short physical-device smoke test. Game files, generated code, keys, and private assets are not needed for this target and must not be added to public CI.

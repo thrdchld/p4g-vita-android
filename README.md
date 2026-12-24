@@ -24,7 +24,7 @@ The initial recompiler foundation uses the external [vitarecomp](https://github.
 - [x] Pinned ARMv7/Thumb-2 recompiler build and upstream synthetic tests in GitHub Actions.
 - [x] Synthetic ARM/Thumb → C host execution and Android ARM64 cross-compilation test.
 - [x] Isolated Android ARM64 NativeActivity host library build.
-- [x] Package and verify a minimal NativeActivity APK in CI.\n- [ ] Install and test it on a physical device.
+- [x] Package and verify a minimal NativeActivity APK in CI.\n- [ ] Install the `vita-android-host-debug-apk` Actions artifact and test it on a physical device.
 - [ ] Connect the Vita recompiler runtime, module loader, HLE, and GXM renderer.
 - [ ] Establish Persona 4 Golden Vita compatibility.
 - [ ] Physical-device gameplay validation.

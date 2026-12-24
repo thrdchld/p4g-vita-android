@@ -96,6 +96,14 @@ jobs:
           so="$RUNNER_TEMP/vita-android-host/libvita_android_host.so"
           bash vita/android/build_apk.sh "$so" "$RUNNER_TEMP/vita-android-host.apk"
 
+      - name: Upload minimal host APK for physical-device smoke test
+        uses: actions/upload-artifact@v4
+        with:
+          name: vita-android-host-debug-apk
+          path: ${{ runner.temp }}/vita-android-host.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Prove synthetic recompilation and Android ARM64 output
         shell: bash
         run: |
