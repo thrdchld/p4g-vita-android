@@ -18,9 +18,12 @@ and must not be installed as the game launcher.
 - The runtime archive is linked before generated import defaults. Implemented
   HLE functions therefore win; only still-unimplemented imports resolve to
   named trap stubs.
-- The host reserves the ELF segment span plus a 48 MiB guest heap and 4 MiB
+- The host reserves the ELF segment span plus a 256 MiB guest heap and 8 MiB
   guest stack, initializes the SceLibc allocator and ARM stack pointer, runs
   the ELF's `.init_array` constructors, then enters `module_start`.
+- Initial SceSysmem HLE allocates memory blocks from a dedicated guest arena,
+  supports base/range/info queries and coalesces freed ranges. Ordinary SceLibc
+  malloc remains bump-allocated. Host tests cover memory-block reuse.
 - The launcher enables **Play** only when the original package contains the
   Vita host library and the analyzed `eboot.elf` is present.
 

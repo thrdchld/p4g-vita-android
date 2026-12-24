@@ -43,13 +43,14 @@ to install the separate synthetic NativeActivity test package.
 ## Not implemented or not validated yet
 
 - Real P4G-generated C has not yet been compiled and booted on the target tablet.
-- The current host reserves a 256 MiB guest heap and 8 MiB stack. Its initial
-SceSysmem allocator uses the guest heap bump allocator; freeing a memory-block
-UID does not yet reclaim its backing heap range. The host handles the main
-executable path; full multi-module loading,
+- The current host reserves a 256 MiB guest heap and 8 MiB stack. Initial
+SceSysmem HLE allocates from a reusable arena and coalesces freed memory-block
+ranges; ordinary SceLibc malloc remains bump-allocated. The host handles the
+main executable path; full multi-module loading,
   Vita relocation support and broad firmware/HLE coverage remain incomplete.
-- SceKernel thread/synchronization services, GXM rendering, audio, controller,
-  touch and lifecycle behavior are not complete.
+- Basic SceThreadmgr thread/synchronization and SceSysmem HLE exist, but full
+  kernel services, GXM rendering, audio, controller, touch and lifecycle
+  behavior are not complete.
 - No physical-device boot or gameplay test has established compatibility.
 
 A successful C translation, Android link, ELF load, or synthetic smoke test is
