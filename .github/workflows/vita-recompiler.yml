@@ -122,7 +122,7 @@ jobs:
           nm "$so" | grep -q 'vita_trap_import'
           nm "$so" | grep -q 'vita_trap_indirect'
           nm "$so" | grep -q 'vita_trap_unimpl'
-          nm -D "$so" | grep -q 'vita_probe_elf'
+          nm "$so" | grep -q 'vita_probe_elf'
           echo "PASS: Android ARM64 host contains generated Vita Thumb function and runtime"
 
       - name: Package and verify synthetic execution smoke-test APK

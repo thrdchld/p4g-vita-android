@@ -1,5 +1,6 @@
 #include <android/log.h>
 #include <android/native_activity.h>
+#include <android/api-level.h>
 
 extern "C" {
 #include "vitarecomp/cpu.h"
@@ -15,12 +16,36 @@ void vita_register_functions(void);
 
 #include <cstdint>
 #include <cstdio>
+#include <sys/sysinfo.h>
+#include <unistd.h>
 
 namespace {
 
 constexpr char kTag[] = "VitaAndroidHost";
 constexpr uint32_t kMaxGuestMemory = 256u * 1024u * 1024u;
 bool g_guest_memory_ready = false;
+
+void log_device_profile() {
+    const long cpu_count = sysconf(_SC_NPROCESSORS_ONLN);
+    const long page_size = sysconf(_SC_PAGESIZE);
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "DEVICE_PROFILE: Android API=%d ABI=arm64-v8a CPU cores=%ld page_size=%ld.",
+        android_get_device_api_level(), cpu_count, page_size);
+
+    struct sysinfo memory = {};
+    if (sysinfo(&memory) == 0) {
+        const unsigned long long total =
+            static_cast<unsigned long long>(memory.totalram) * memory.mem_unit;
+        const unsigned long long free =
+            static_cast<unsigned long long>(memory.freeram) * memory.mem_unit;
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "DEVICE_MEMORY: total=%llu MiB system_free=%llu MiB.",
+            total / (1024ull * 1024ull), free / (1024ull * 1024ull));
+    } else {
+        __android_log_print(ANDROID_LOG_WARN, kTag,
+            "DEVICE_MEMORY: sysinfo query failed.");
+    }
+}
 
 void run_synthetic_recomp_smoke() {
 #ifdef VITA_SYNTHETIC_SMOKE
@@ -66,22 +91,40 @@ bool is_arm_elf32(const char* path) {
 }
 
 void try_load_local_module(ANativeActivity* activity) {
-    if (!activity || !activity->internalDataPath) return;
+    if (!activity) return;
 
+    // externalDataPath is the user-accessible app-specific files directory
+    // documented for adb push. Fall back to internalDataPath if necessary.
+    const char* roots[] = {
+        activity->externalDataPath,
+        activity->internalDataPath
+    };
     char path[1024] = {};
-    const int written = std::snprintf(path, sizeof(path),
-        "%s/vita/eboot.elf", activity->internalDataPath);
-    if (written <= 0 || static_cast<size_t>(written) >= sizeof(path)) {
-        __android_log_print(ANDROID_LOG_ERROR, kTag,
-                            "Local module path is too long.");
+    bool found = false;
+
+    for (const char* root : roots) {
+        if (!root || !root[0]) continue;
+        const int written = std::snprintf(path, sizeof(path),
+            "%s/vita/eboot.elf", root);
+        if (written <= 0 || static_cast<size_t>(written) >= sizeof(path)) {
+            __android_log_print(ANDROID_LOG_ERROR, kTag,
+                "Local module path is too long.");
+            continue;
+        }
+        if (is_arm_elf32(path)) {
+            found = true;
+            break;
+        }
+    }
+
+    if (!found) {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "No local decrypted ARM32 ELF found in app-specific vita/eboot.elf paths; no game module loaded.");
         return;
     }
 
-    if (!is_arm_elf32(path)) {
-        __android_log_print(ANDROID_LOG_INFO, kTag,
-            "No local decrypted ARM32 ELF found at %s; no game module loaded.", path);
-        return;
-    }
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "Found local ARM32 ELF at %s.", path);
 
     vita_load_info info = {};
     if (vita_probe_elf(path, &info) != 0 ||
@@ -197,6 +240,7 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
 
     __android_log_print(ANDROID_LOG_INFO, kTag,
                         "Vita Android host shell loaded (arm64-v8a).");
+    log_device_profile();
     run_synthetic_recomp_smoke();
 #ifdef VITA_SYNTHETIC_SMOKE
     __android_log_print(ANDROID_LOG_INFO, kTag,
