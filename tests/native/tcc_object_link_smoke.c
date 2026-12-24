@@ -5,6 +5,15 @@
 #include <string.h>
 #include <unistd.h>
 
+static int host_resolve_probe(int value) { return value + 1; }
+
+static void *resolve_host(void *opaque, const char *name) {
+    (void)opaque;
+    if (strcmp(name, "p4g_host_resolve_probe") == 0)
+        return (void *)host_resolve_probe;
+    return NULL;
+}
+
 static void on_error(void *opaque, const char *message) {
     (void)opaque;
     fprintf(stderr, "TinyCC object smoke: %s\n", message ? message : "unknown error");
@@ -36,7 +45,9 @@ int main(void) {
 
     if (compile_object("int p4g_object_part_a(void) { return 40; }", first) != 0 ||
         compile_object("extern int p4g_object_part_a(void); "
-                       "int p4g_object_part_b(void) { return p4g_object_part_a() + 2; }",
+                       "extern int p4g_host_resolve_probe(int); "
+                       "int p4g_object_part_b(void) { "
+                       "return p4g_object_part_a() + p4g_host_resolve_probe(1); }",
                        second) != 0) {
         unlink(first); unlink(second); rmdir(directory);
         return 2;
@@ -50,6 +61,17 @@ int main(void) {
     tcc_set_error_func(link, NULL, on_error);
     int result = 4;
     if (tcc_set_options(link, "-nostdlib") == 0 &&
+        tcc_set_output_type(link, TCC_OUTPUT_MEMORY) == 0) {
+        tcc_set_linker_resolve_func(link, NULL, resolve_host);
+    }
+    if (tcc_add_file(link, first) == 0 &&
+        tcc_add_file(link, second) == 0 &&
+        tcc_relocate(link) == 0) {
+        int (*entry)(void) = (int (*)(void))tcc_get_symbol(link, "p4g_object_part_b");
+        if (entry && entry() == 42) result = 0;
+    }
+    /*
+    if (tcc_set_options(link, "-nostdlib") == 0 &&
         tcc_set_output_type(link, TCC_OUTPUT_MEMORY) == 0 &&
         tcc_add_file(link, first) == 0 &&
         tcc_add_file(link, second) == 0 &&
@@ -57,6 +79,7 @@ int main(void) {
         int (*entry)(void) = (int (*)(void))tcc_get_symbol(link, "p4g_object_part_b");
         if (entry && entry() == 42) result = 0;
     }
+    */
     tcc_delete(link);
     unlink(first); unlink(second); rmdir(directory);
     if (result == 0) puts("PASS: TinyCC compiles bounded object units and links cross-unit calls in memory.");
