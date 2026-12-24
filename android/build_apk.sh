@@ -32,7 +32,14 @@ host="$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64"
 export VULKAN_SDK="${VULKAN_SDK:-$(brew --prefix vulkan-headers 2>/dev/null || true)}"
 
 launcher=0
-[ -f "$root/android/$game/AndroidManifest.xml" ] && launcher=1
+la=""
+if [ -f "$root/games/$game/AndroidManifest.xml" ]; then
+    launcher=1
+    la="$root/games/$game"
+elif [ -f "$root/android/$game/AndroidManifest.xml" ]; then
+    launcher=1
+    la="$root/android/$game"
+fi
 if [ "$launcher" = 1 ] && [ "${LAUNCHER_ONLY:-0}" = 1 ]; then
     echo "LAUNCHER_ONLY: no game library (Play will not start the game)"
     skip_native=1
@@ -54,18 +61,20 @@ fi
 
 if [ "$launcher" = 1 ]; then
     llvm="$ndk/toolchains/llvm/prebuilt/$host/bin"
-    la="$root/android/$game"
-    pkg=io.github.belmantegu.wonderrecomp
+    pkg="$(sed -n 's/.*package="\\([^"]*\\)".*/\\1/p' "$la/AndroidManifest.xml" | head -n 1)"
+    [ -n "$pkg" ] || { echo "Could not read package name from $la/AndroidManifest.xml" >&2; exit 1; }
     st="$out/stage"
     mkdir -p "$st/gen" "$st/classes" "$st/assets"
-    # the on-device importer (JNI class: $pkg.NativeImporter)
-    "$llvm/clang++" --target=aarch64-linux-android30 -std=c++17 -O2 -fPIC -shared -static-libstdc++ \
-        -fvisibility=hidden -Wl,-z,max-page-size=16384 -Wl,--gc-sections -ffunction-sections \
-        -o "$out/lib/arm64-v8a/libnximport.so" "$la/importer/nximport_jni.cpp" "$la/importer/nximport.cpp" \
-        "$la/importer/nxcrypto.cpp" -llog
-    "$llvm/llvm-strip" --strip-unneeded "$out/lib/arm64-v8a/libnximport.so"
-    # assets: launcher art, font, licences, and the translated shaders (zip) with their id
-    cp -R "$la/assets/." "$st/assets/"
+    # Vita launcher-only builds deliberately omit the Switch NSP/XCI importer.
+    if [ "$skip_native" = 0 ] && [ -f "$la/importer/nximport_jni.cpp" ]; then
+        "$llvm/clang++" --target=aarch64-linux-android30 -std=c++17 -O2 -fPIC -shared -static-libstdc++ \
+            -fvisibility=hidden -Wl,-z,max-page-size=16384 -Wl,--gc-sections -ffunction-sections \
+            -o "$out/lib/arm64-v8a/libnximport.so" "$la/importer/nximport_jni.cpp" "$la/importer/nximport.cpp" \
+            "$la/importer/nxcrypto.cpp" -llog
+        "$llvm/llvm-strip" --strip-unneeded "$out/lib/arm64-v8a/libnximport.so"
+    fi
+    # Assets are optional for games whose launcher resources live in the shared android/res tree.
+    if [ -d "$la/assets" ]; then cp -R "$la/assets/." "$st/assets/"; fi
     spirv="$priv/spirv"
     if [ -f "$spirv/results.tsv" ]; then
         python3 -I - "$spirv" "$st/assets/spirv.zip" "$st/assets/spirv.id" <<'PY'
@@ -84,14 +93,16 @@ PY
     else
         echo "WARNING: no $spirv/results.tsv: the APK has no shaders (the game will not start; docs/nvn/TRANSLATOR.md)"
     fi
-    "$bt/aapt2" compile --dir "$la/res" -o "$st/res.zip"
+    resdir="$root/android/res"
+    [ -d "$la/res" ] && resdir="$la/res"
+    "$bt/aapt2" compile --dir "$resdir" -o "$st/res.zip"
     "$bt/aapt2" link -o "$out/base.apk" -I "$jar" --manifest "$la/AndroidManifest.xml" --java "$st/gen" -A "$st/assets" \
-        --min-sdk-version 30 --target-sdk-version 35 "$st/res.zip"
+        --min-sdk-version 29 --target-sdk-version 35 "$st/res.zip"
     find "$la/java" "$st/gen" -name '*.java' > "$st/sources.txt"
     javac -nowarn -encoding UTF-8 --release 11 -cp "$jar" -d "$st/classes" @"$st/sources.txt"
     (cd "$st/classes" && find . -name '*.class' > ../classes.txt && "$bt/d8" --release --min-api 30 --lib "$jar" --output .. @../classes.txt)
     (cd "$st" && zip -q -j "$out/base.apk" classes.dex)
-    (cd "$out" && zip -q -r -9 base.apk lib)
+    if find "$out/lib" -type f -print -quit | grep -q .; then (cd "$out" && zip -q -r -9 base.apk lib); fi
     "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"
     "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
         --out "$out/$game.apk" "$out/aligned.apk"
