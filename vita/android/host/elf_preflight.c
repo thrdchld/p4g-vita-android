@@ -90,7 +90,7 @@ int vita_elf_preflight(const char *path, vita_elf_info *out,
             fclose(file);
             return fail(error, error_capacity, "PT_LOAD %u exceeds file bounds", i);
         }
-        if ((uint64_t)vaddr + memsz > 0x100000000ull) {
+        if ((uint64_t)vaddr + memsz >= 0x100000000ull) {
             fclose(file);
             return fail(error, error_capacity, "PT_LOAD %u overflows 32-bit guest address space", i);
         }
