@@ -43,7 +43,7 @@ to install the separate synthetic NativeActivity test package.
 ## Not implemented or not validated yet
 
 - Real P4G-generated C has not yet been compiled and booted on the target tablet.
-- The current host reserves a 192 MiB guest heap and 8 MiB stack. Its initial
+- The current host reserves a 256 MiB guest heap and 8 MiB stack. Its initial
 SceSysmem allocator uses the guest heap bump allocator; freeing a memory-block
 UID does not yet reclaim its backing heap range. The host handles the main
 executable path; full multi-module loading,

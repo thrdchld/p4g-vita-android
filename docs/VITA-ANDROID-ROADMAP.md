@@ -75,7 +75,7 @@ no P4G-derived source or binary is uploaded.
 The Android host currently:
 
 - maps ELF32 ARM PT_LOAD segments into guest memory;
-- reserves a 192 MiB guest heap and 8 MiB guest stack beyond the loaded segments;
+- reserves a 256 MiB guest heap and 8 MiB guest stack beyond the loaded segments;
 - initializes the upstream SceLibc bump allocator and guest stack pointer;
 - registers the generated dispatch table;
 - runs the parsed `.init_array` constructors in order;

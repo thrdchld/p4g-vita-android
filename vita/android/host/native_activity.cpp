@@ -14,6 +14,7 @@ extern "C" {
 void vita_register_functions(void);
 void vita_hle_thread_enter_main(void);
 void vita_hle_thread_leave_main(void);
+void vita_hle_sysmem_reset(void);
 int vita_hle_thread_smoke(uint32_t entry);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
@@ -36,7 +37,7 @@ namespace {
 
 constexpr char kTag[] = "VitaAndroidHost";
 constexpr uint32_t kMaxGuestMemory = 512u * 1024u * 1024u;
-constexpr uint32_t kGuestHeapBytes = 192u * 1024u * 1024u;
+constexpr uint32_t kGuestHeapBytes = 256u * 1024u * 1024u;
 constexpr uint32_t kGuestStackBytes = 8u * 1024u * 1024u;
 constexpr uint64_t kGuestPageMask = 0xFFFu;
 bool g_guest_memory_ready = false;
@@ -277,7 +278,7 @@ void try_load_local_module(ANativeActivity* activity) {
     if (span == 0 || totalBytes64 > kMaxGuestMemory ||
         stackTop64 > 0xFFFFFFFFull || heapBase64 > 0xFFFFFFFFull) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "Rejected local ELF: ELF + 192 MiB heap + 8 MiB stack exceeds the 512 MiB guest window.");
+            "Rejected local ELF: ELF + 256 MiB heap + 8 MiB stack exceeds the 512 MiB guest window.");
         return;
     }
     const uint32_t heapBase = static_cast<uint32_t>(heapBase64);
@@ -293,6 +294,7 @@ void try_load_local_module(ANativeActivity* activity) {
     }
 
     if (vita_load_elf(path, &info) != 0) {
+        vita_hle_sysmem_reset();
         vita_mem_free();
         __android_log_print(ANDROID_LOG_ERROR, kTag,
                             "Local ELF segment loading failed; guest memory released.");
@@ -363,6 +365,7 @@ void on_stop(ANativeActivity*) {
 
 void on_destroy(ANativeActivity*) {
     if (g_guest_memory_ready) {
+        vita_hle_sysmem_reset();
         vita_mem_free();
         g_guest_memory_ready = false;
         __android_log_print(ANDROID_LOG_INFO, kTag,
