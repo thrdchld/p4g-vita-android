@@ -79,6 +79,8 @@ def main() -> int:
                 raise ValueError(f"NID database directory not found: {args.nid_db}")
             command.append(str(args.nid_db))
         subprocess.run(command, check=True)
+        splitter = pathlib.Path(__file__).with_name("split_recomp.py")
+        subprocess.run([sys.executable, str(splitter), str(args.out)], check=True)
         imports = args.out / "recomp_funcs_imports"
         imports.mkdir(exist_ok=True)
         header = args.out / "vita_module_config.h"

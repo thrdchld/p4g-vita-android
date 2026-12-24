@@ -69,7 +69,22 @@ if(DEFINED VITA_RECOMP_MODULE_DIR)
         target_compile_features(vita_generated_imports PRIVATE c_std_11)
     endif()
 
-    target_sources(vita_android_host PRIVATE "${_module_c}")
+    # Large games can emit tens of thousands of translated functions. Compile
+    # bounded translation units instead of asking clang to hold the entire game
+    # in one enormous C file. Keep the original single-file path as a fallback.
+    set(_module_parts_dir "${VITA_RECOMP_MODULE_DIR}/recomp_funcs_parts")
+    set(_module_dispatch "${VITA_RECOMP_MODULE_DIR}/recomp_funcs_dispatch.c")
+    if(IS_DIRECTORY "${_module_parts_dir}" AND EXISTS "${_module_dispatch}")
+        file(GLOB _module_part_sources CONFIGURE_DEPENDS "${_module_parts_dir}/*.c")
+        if(NOT _module_part_sources)
+            message(FATAL_ERROR "recomp_funcs_parts exists but contains no C files.")
+        endif()
+        list(APPEND _module_part_sources "${_module_dispatch}")
+        target_sources(vita_android_host PRIVATE ${_module_part_sources})
+        message(STATUS "Using split Vita module sources: ${_module_part_sources}")
+    else()
+        target_sources(vita_android_host PRIVATE "${_module_c}")
+    endif()
     target_include_directories(vita_android_host PRIVATE "${VITA_RECOMP_MODULE_DIR}")
     target_compile_definitions(vita_android_host PRIVATE VITA_RECOMP_MODULE=1)
     target_compile_options(vita_android_host PRIVATE -O1)
