@@ -41,6 +41,7 @@ add_library(vita_android_host SHARED
     android/host/android_traps.cpp
     android/host/hle_thread.cpp
     android/host/hle_sysmem.cpp
+    android/host/hle_io.cpp
 )
 target_compile_features(vita_android_host PRIVATE cxx_std_17)
 
