@@ -35,9 +35,9 @@ int vita_hle_thread_smoke(uint32_t entry);
 namespace {
 
 constexpr char kTag[] = "VitaAndroidHost";
-constexpr uint32_t kMaxGuestMemory = 256u * 1024u * 1024u;
-constexpr uint32_t kGuestHeapBytes = 48u * 1024u * 1024u;
-constexpr uint32_t kGuestStackBytes = 4u * 1024u * 1024u;
+constexpr uint32_t kMaxGuestMemory = 512u * 1024u * 1024u;
+constexpr uint32_t kGuestHeapBytes = 192u * 1024u * 1024u;
+constexpr uint32_t kGuestStackBytes = 8u * 1024u * 1024u;
 constexpr uint64_t kGuestPageMask = 0xFFFu;
 bool g_guest_memory_ready = false;
 
@@ -277,7 +277,7 @@ void try_load_local_module(ANativeActivity* activity) {
     if (span == 0 || totalBytes64 > kMaxGuestMemory ||
         stackTop64 > 0xFFFFFFFFull || heapBase64 > 0xFFFFFFFFull) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "Rejected local ELF: ELF + 48 MiB heap + 4 MiB stack exceeds the 256 MiB guest window.");
+            "Rejected local ELF: ELF + 192 MiB heap + 8 MiB stack exceeds the 512 MiB guest window.");
         return;
     }
     const uint32_t heapBase = static_cast<uint32_t>(heapBase64);

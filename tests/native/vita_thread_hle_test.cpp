@@ -55,6 +55,7 @@ extern "C" uint32_t vita_dispatch_misses(void){return 0;}
 
 extern "C" int vita_hle_thread_smoke(uint32_t entry);
 extern "C" int vita_hle_thread_sync_smoke(uint32_t entry);
+extern "C" int vita_hle_sysmem_smoke(void);
 
 int main() {
     const int rc=vita_hle_thread_smoke(0x81000080u);
@@ -67,6 +68,11 @@ int main() {
         std::fprintf(stderr,"FAIL: thread/semaphore HLE smoke returned %d\\n",syncRc);
         return 1;
     }
-    std::puts("PASS: cooperative Vita thread and semaphore HLE create/start/wait/delete.");
+    const int sysmemRc=vita_hle_sysmem_smoke();
+    if(sysmemRc!=0) {
+        std::fprintf(stderr,"FAIL: SceSysmem HLE smoke returned %d\\n",sysmemRc);
+        return 1;
+    }
+    std::puts("PASS: Vita thread, semaphore and SceSysmem memory-block HLE.");
     return 0;
 }

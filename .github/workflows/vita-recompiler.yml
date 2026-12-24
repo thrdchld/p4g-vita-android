@@ -103,7 +103,8 @@ jobs:
           set -euo pipefail
           g++ -std=c++17 -Wall -Wextra -pthread \
             -I tests/stubs -I "$RUNNER_TEMP/vitarecomp/include" \
-            vita/android/host/hle_thread.cpp tests/native/vita_thread_hle_test.cpp \
+            vita/android/host/hle_thread.cpp vita/android/host/hle_sysmem.cpp \
+            tests/native/vita_thread_hle_test.cpp \
             -o "$RUNNER_TEMP/vita-thread-hle-test"
           "$RUNNER_TEMP/vita-thread-hle-test"
 
