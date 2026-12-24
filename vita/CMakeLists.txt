@@ -85,3 +85,21 @@ if(TARGET vita_generated_imports)
 else()
     target_link_libraries(vita_android_host PRIVATE vitarecomp android log ${VITA_VULKAN_LIBRARY})
 endif()
+
+
+// On-device static recompilation CLI. The upstream command-line entry point is
+// embedded behind JNI so no shell or executable-permission workaround is needed.
+set(_armrecomp_dir "${VITARECOMP_SOURCE_DIR}/tools/armrecomp")
+add_library(vita_recomp_cli SHARED
+    android/host/armrecomp_jni.c
+    "${_armrecomp_dir}/container.c"
+    "${_armrecomp_dir}/inflate.c"
+    "${_armrecomp_dir}/decode.c"
+    "${_armrecomp_dir}/module.c"
+    "${_armrecomp_dir}/analyze.c"
+    "${_armrecomp_dir}/emit.c"
+    "${_armrecomp_dir}/nids.c"
+)
+target_include_directories(vita_recomp_cli PRIVATE "${_armrecomp_dir}")
+target_compile_features(vita_recomp_cli PRIVATE c_std_11)
+target_compile_options(vita_recomp_cli PRIVATE -Wall -Wextra -Wno-unused-parameter -fvisibility=hidden)
