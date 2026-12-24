@@ -65,9 +65,10 @@ def main() -> int:
 
     harness.write_text(
         '#include "vitarecomp/cpu.h"\n'
-        'void vita_func_81000080(void);\n'
-        'int main(void) { r0 = 0; vita_func_81000080(); '
-        'return r0 == 42 ? 0 : 1; }\n',
+        '#include "vitarecomp/dispatch.h"\n'
+        'void vita_register_functions(void);\n'
+        'int main(void) { r0 = 0; vita_register_functions(); '
+        'vita_dispatch(0, 0x81000080u); return r0 == 42 ? 0 : 1; }\n',
         encoding="utf-8")
     sources = [str(upstream / p) for p in RUNTIME_SOURCES]
     common = ["-std=c11", "-I", str(upstream / "include")]

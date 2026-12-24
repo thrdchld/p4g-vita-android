@@ -3,9 +3,15 @@
 
 extern "C" {
 #include "vitarecomp/cpu.h"
+#include "vitarecomp/dispatch.h"
+#include "vitarecomp/recomp_rt.h"
 #include "vitarecomp/loader.h"
 #include "vitarecomp/mem.h"
 void vita_func_81000080(void);
+void vita_register_functions(void);
+#ifdef VITA_RECOMP_MODULE
+#include "vita_module_config.h"
+#endif
 }
 
 #include <cstdint>
@@ -20,7 +26,8 @@ bool g_guest_memory_ready = false;
 void run_synthetic_recomp_smoke() {
 #ifdef VITA_SYNTHETIC_SMOKE
     r0 = 0;
-    vita_func_81000080();
+    vita_register_functions();
+    vita_dispatch(0, 0x81000080u);
     if (r0 == 42) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "PASS: recompiled Vita Thumb function executed in Android host (r0=42).");

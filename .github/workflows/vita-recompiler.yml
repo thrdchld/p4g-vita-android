@@ -65,10 +65,12 @@ jobs:
           ctest --test-dir "$RUNNER_TEMP/vitarecomp-build" \
             --output-on-failure --no-tests=error
 
-      - name: Test synthetic Vita ELF loading
+      - name: Test synthetic Vita ELF loading and module metadata
         run: |
+          set -euo pipefail
           python3 tests/synthetic/test_synthetic_loader.py \
             "$RUNNER_TEMP/vitarecomp" "$RUNNER_TEMP/synthetic-loader"
+          python3 tests/synthetic/test_prepare_module.py
 
       - name: Verify recompiler executable
         shell: bash

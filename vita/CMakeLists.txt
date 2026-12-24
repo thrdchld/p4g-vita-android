@@ -14,26 +14,45 @@ if(NOT DEFINED VITARECOMP_SOURCE_DIR OR
     message(FATAL_ERROR "Set VITARECOMP_SOURCE_DIR to the pinned vitarecomp checkout.")
 endif()
 
-if(NOT DEFINED VITA_SYNTHETIC_RECOMP_SOURCE OR
-   NOT EXISTS "${VITA_SYNTHETIC_RECOMP_SOURCE}")
-    message(FATAL_ERROR
-        "Set VITA_SYNTHETIC_RECOMP_SOURCE to the generated synthetic-recomp.c file.")
-endif()
-
-# Build the exact same upstream runtime used by the recompiler CI. The upstream
-# project disables its own test targets when included as a subdirectory.
 add_subdirectory("${VITARECOMP_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/vitarecomp")
 
-add_library(vita_android_host SHARED
-    android/host/native_activity.cpp
-    "${VITA_SYNTHETIC_RECOMP_SOURCE}"
-)
+add_library(vita_android_host SHARED android/host/native_activity.cpp)
 target_compile_features(vita_android_host PRIVATE cxx_std_17)
-target_compile_definitions(vita_android_host PRIVATE VITA_SYNTHETIC_SMOKE=1)
 target_compile_options(vita_android_host PRIVATE
-    -Wall
-    -Wextra
-    -Wpedantic
-    -fvisibility=hidden
+    -Wall -Wextra -Wpedantic -fvisibility=hidden
 )
 target_link_libraries(vita_android_host PRIVATE vitarecomp android log)
+
+if(DEFINED VITA_SYNTHETIC_RECOMP_SOURCE)
+    if(NOT EXISTS "${VITA_SYNTHETIC_RECOMP_SOURCE}")
+        message(FATAL_ERROR "VITA_SYNTHETIC_RECOMP_SOURCE does not exist.")
+    endif()
+    target_sources(vita_android_host PRIVATE "${VITA_SYNTHETIC_RECOMP_SOURCE}")
+    target_compile_definitions(vita_android_host PRIVATE VITA_SYNTHETIC_SMOKE=1)
+endif()
+
+if(DEFINED VITA_RECOMP_MODULE_DIR)
+    set(_module_c "${VITA_RECOMP_MODULE_DIR}/recomp_funcs.c")
+    set(_module_h "${VITA_RECOMP_MODULE_DIR}/vita_module_config.h")
+    set(_imports_dir "${VITA_RECOMP_MODULE_DIR}/recomp_funcs_imports")
+    if(NOT EXISTS "${_module_c}" OR NOT EXISTS "${_module_h}" OR
+       NOT IS_DIRECTORY "${_imports_dir}")
+        message(FATAL_ERROR
+            "VITA_RECOMP_MODULE_DIR must contain recomp_funcs.c, "
+            "vita_module_config.h, and recomp_funcs_imports/.")
+    endif()
+
+    file(GLOB _vita_import_sources CONFIGURE_DEPENDS "${_imports_dir}/*.c")
+    if(_vita_import_sources)
+        add_library(vita_generated_imports STATIC ${_vita_import_sources})
+        target_include_directories(vita_generated_imports PRIVATE
+            "${VITARECOMP_SOURCE_DIR}/include")
+        target_compile_features(vita_generated_imports PRIVATE c_std_11)
+        target_link_libraries(vita_android_host PRIVATE vita_generated_imports)
+    endif()
+
+    target_sources(vita_android_host PRIVATE "${_module_c}")
+    target_include_directories(vita_android_host PRIVATE "${VITA_RECOMP_MODULE_DIR}")
+    target_compile_definitions(vita_android_host PRIVATE VITA_RECOMP_MODULE=1)
+    target_compile_options(vita_android_host PRIVATE -O1)
+endif()
