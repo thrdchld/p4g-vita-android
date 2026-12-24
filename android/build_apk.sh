@@ -104,7 +104,7 @@ if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
         "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_hle_sceKernelCreateThread'
         "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_tcc_compile_module'
         "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_dispatch_init'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -Eq '[[:space:]]r0
+        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q ' r0'
     fi
 fi
 
