@@ -8,7 +8,7 @@ on:
       - '.github/workflows/vita-recompiler.yml'
       - 'docs/VITA-ANDROID-ROADMAP.md'
       - 'README.md'
-      - 'tests/synthetic/**'
+      - 'tests/synthetic/**'\n      - 'vita/**'
 
 permissions:
   contents: read
@@ -73,7 +73,7 @@ jobs:
           test -s "$tool"
           echo "Built ARMv7/Thumb-2 tool: $tool"
 
-      - name: Prove synthetic recompilation and Android ARM64 output
+      - name: Build isolated Vita Android NativeActivity host\n        shell: bash\n        run: |\n          set -euo pipefail\n          ndk=\"$ANDROID_HOME/ndk/28.2.13676358\"\n          cmake -S vita -B \"$RUNNER_TEMP/vita-android-host\" \\\n            -DCMAKE_TOOLCHAIN_FILE=\"$ndk/build/cmake/android.toolchain.cmake\" \\\n            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DCMAKE_BUILD_TYPE=Release\n          cmake --build \"$RUNNER_TEMP/vita-android-host\" --target vita_android_host --parallel 2\n          so=\"$RUNNER_TEMP/vita-android-host/libvita_android_host.so\"\n          readelf -h \"$so\" | grep -q 'AArch64'\n          nm -D --defined-only \"$so\" | grep -q 'ANativeActivity_onCreate'\n          echo \"PASS: isolated NativeActivity host built for Android ARM64\"\n\n      - name: Prove synthetic recompilation and Android ARM64 output
         run: |
           set -euo pipefail
           tool="$(find "$RUNNER_TEMP/vitarecomp-build" -type f -name armrecomp -perm -u+x -print -quit)"

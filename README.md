@@ -23,13 +23,13 @@ The initial recompiler foundation uses the external [vitarecomp](https://github.
 
 - [x] Repository fork created.
 - [x] Initial source and workflow audit completed.
-- [ ] Pinned ARMv7/Thumb-2 recompiler build and synthetic tests in GitHub Actions.
-- [ ] End-to-end synthetic ARM/Thumb → C → Android ARM64 execution test.
-- [ ] Vita Android host and runtime integration.
+- [x] Pinned ARMv7/Thumb-2 recompiler build and upstream synthetic tests in GitHub Actions.
+- [x] Synthetic ARM/Thumb → C host execution and Android ARM64 cross-compilation test.
+- [x] Isolated Android ARM64 NativeActivity host library build.\n- [ ] Vita runtime, module loader, and HLE integration.
 - [ ] Persona 4 Golden Vita compatibility work.
 - [ ] Physical-device validation and APK packaging.
 
-The CI workflow named **Vita ARMv7 recompiler foundation** builds the pinned toolkit and runs its synthetic test suite. A green run proves only that the toolkit builds and those tests pass. It does not prove that P4G's retail executable is supported or that the game can boot.
+The CI workflow named **Vita ARMv7 recompiler foundation** builds the pinned toolkit, tests a synthetic Thumb-to-C conversion and host execution, cross-compiles the output for Android ARM64, and builds the isolated NativeActivity host library. It does not package an APK, prove device execution, or establish P4G compatibility.
 
 ## Important boundaries
 

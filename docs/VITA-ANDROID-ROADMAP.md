@@ -48,7 +48,7 @@ The `Vita ARMv7 recompiler foundation` GitHub Actions workflow:
 
 The upstream test suite uses synthetic fixtures. This keeps game dumps, encrypted executables, keys, and proprietary game assets out of GitHub Actions.
 
-A successful workflow will prove that the pinned recompiler builds, its upstream synthetic tests pass, and a minimal synthetic Vita ELF can be parsed and emitted to C. It will **not** prove that the generated C executes correctly, that Persona 4 Golden's retail executable can be recompiled, or that the game can boot.
+A successful workflow now also proves that the generated synthetic function executes correctly on the CI host, that the recompiler output cross-compiles for Android ARM64, and that the separate NativeActivity host library builds with the expected Android entry point. It does **not** prove that an APK is packaged, that the library runs on a device, that Persona 4 Golden's retail executable can be recompiled, or that the game can boot.
 
 ## Important limitations
 
