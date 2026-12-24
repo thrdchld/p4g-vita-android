@@ -158,8 +158,11 @@ extern "C" void vita_hle_sysmem_reset(void) {
 extern "C" void vita_hle_sceKernelAllocMemBlock(void) {
     uint32_t type=r1,size=r2,alignment=DEFAULT_ALIGNMENT,opt=r3;
     if(opt) {
-        uint32_t requested=vita_read32(opt+8u);
-        if(requested)alignment=requested;
+        uint32_t attr=vita_read32(opt+4u);
+        if(attr&0x4u) {
+            uint32_t requested=vita_read32(opt+8u);
+            if(requested)alignment=requested;
+        }
     }
     r0=createMemBlock(type,size,alignment);
 }
@@ -223,7 +226,7 @@ extern "C" int vita_hle_sysmem_smoke(void) {
     if(vita_mem_init(0x82000000u,0x20000u)!=0)return -1;
     vita_heap_init(0x82001000u,0x10000u);
     const uint32_t opt=0x82000040u,out=0x82000060u,info=0x82000080u,freeInfo=0x820000A0u;
-    vita_write32(opt,0x40u);vita_write32(opt+4u,0);vita_write32(opt+8u,0x1000u);
+    vita_write32(opt,0x40u);vita_write32(opt+4u,0x4u);vita_write32(opt+8u,0x1000u);
     r0=freeInfo;vita_hle_sceKernelGetFreeMemorySize();uint32_t freeBefore=vita_read32(freeInfo+4u);
     r0=0x82000020u;r1=MEMBLOCK_USER_MAIN_RW;r2=0x4000u;r3=opt;
     vita_hle_sceKernelAllocMemBlock();uint32_t id=r0;
