@@ -44,11 +44,11 @@ The `Vita ARMv7 recompiler foundation` GitHub Actions workflow:
 2. Fetches the exact pinned `vitarecomp` revision.
 3. Configures and builds its CMake runtime and `armrecomp` executable.
 4. Runs its synthetic container, decoder, and runtime test suite with CTest.
-5. Verifies that the recompiler executable was produced.
+5. Verifies that the recompiler executable was produced.\n6. Generates a synthetic Vita ELF containing a tiny Thumb function, runs `armrecomp emit`, and checks that the expected C function declaration appears.
 
 The upstream test suite uses synthetic fixtures. This keeps game dumps, encrypted executables, keys, and proprietary game assets out of GitHub Actions.
 
-A successful workflow will prove that the pinned recompiler builds and its current synthetic tests pass. It will **not** prove that Persona 4 Golden's retail executable can be recompiled or that the game can boot.
+A successful workflow will prove that the pinned recompiler builds, its upstream synthetic tests pass, and a minimal synthetic Vita ELF can be parsed and emitted to C. It will **not** prove that the generated C executes correctly, that Persona 4 Golden's retail executable can be recompiled, or that the game can boot.
 
 ## Important limitations
 

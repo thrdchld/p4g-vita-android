@@ -7,7 +7,7 @@ on:
     paths:
       - '.github/workflows/vita-recompiler.yml'
       - 'docs/VITA-ANDROID-ROADMAP.md'
-      - 'README.md'
+      - 'README.md'\n      - 'tests/synthetic/**'
 
 permissions:
   contents: read
@@ -63,4 +63,4 @@ jobs:
           tool="$(find "$RUNNER_TEMP/vitarecomp-build" -type f -name armrecomp -perm -u+x -print -quit)"
           test -n "$tool"
           test -s "$tool"
-          echo "Built ARMv7/Thumb-2 tool: $tool"
+          echo "Built ARMv7/Thumb-2 tool: $tool"\n\n      - name: Prove synthetic Thumb-to-C emission\n        run: |\n          set -euo pipefail\n          tool="$(find "$RUNNER_TEMP/vitarecomp-build" -type f -name armrecomp -perm -u+x -print -quit)"\n          python3 tests/synthetic/test_synthetic_emit.py "$tool" "$RUNNER_TEMP/synthetic-emit"
