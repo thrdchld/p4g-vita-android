@@ -12,7 +12,7 @@ extern "C" {
 #include "vitarecomp/mem.h"
 #include "vitarecomp/hle.h"
 void vita_register_functions(void);
-void vita_hle_thread_enter_main(uint32_t stackBase, uint32_t stackSize);
+void vita_hle_thread_enter_main(uint32_t stackBase, uint32_t stackSize, uint32_t entry);
 void vita_hle_thread_leave_main(void);
 void vita_hle_sysmem_reset(void);
 int vita_hle_thread_smoke(uint32_t entry);
@@ -321,7 +321,8 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
 
 #ifdef VITA_RECOMP_MODULE
     vita_register_functions();
-    vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes);
+    vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
+                               VITA_MODULE_START_ADDR);
     if (VITA_INIT_ARRAY_COUNT > 0) {
         __android_log_print(ANDROID_LOG_INFO, kTag,
             "Running %u static constructor(s) from .init_array at 0x%08X.",

@@ -225,12 +225,12 @@ static uint64_t monotonicMicroseconds() {
     return static_cast<uint64_t>(ts.tv_sec)*1000000ull+static_cast<uint64_t>(ts.tv_nsec)/1000ull;
 }
 
-extern "C" void vita_hle_thread_enter_main(uint32_t stackBase,uint32_t stackSize) {
+extern "C" void vita_hle_thread_enter_main(uint32_t stackBase,uint32_t stackSize,uint32_t entry) {
     pthread_mutex_lock(&g_guestExecutionMutex);
     if(!g_mainSyncInitialized){pthread_mutex_init(&g_mainThread.mutex,nullptr);pthread_cond_init(&g_mainThread.condition,nullptr);g_mainSyncInitialized=true;}
     g_mainThread.used=true;g_mainThread.mainThread=true;g_mainThread.started=true;g_mainThread.finished=false;
     g_mainThread.id=1;g_mainThread.priority=0x10000100;
-    g_mainThread.stackBase=stackBase;g_mainThread.stackSize=stackSize;
+    g_mainThread.entry=entry;g_mainThread.stackBase=stackBase;g_mainThread.stackSize=stackSize;
     memcpy(g_mainThread.name,"main",5);
     g_currentThread=&g_mainThread;saveContext(&g_mainThread.context);
 }
@@ -472,7 +472,7 @@ extern "C" void vita_hle_sceKernelDeleteEventFlag(void) {
 extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     if(vita_mem_init(0x81000000u,0x120000u)!=0)return -1;
     vita_heap_init(0x81001000u,0x80000u);sp=0x8110FFF0u;
-    vita_hle_thread_enter_main(0x81100000u,0x10000u);
+    vita_hle_thread_enter_main(0x81100000u,0x10000u,entry);
     r0=0x81000020u;r1=0;r2=0;r3=1;vita_hle__sceKernelCreateSema();
     uint32_t semaId=r0;
     if(semaId<0x300u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
@@ -519,7 +519,7 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     uint32_t orphanMutexId=r0;
     vita_hle_thread_leave_main();
     vita_hle_thread_reset();
-    vita_hle_thread_enter_main(0x81100000u,0x10000u);
+    vita_hle_thread_enter_main(0x81100000u,0x10000u,entry);
     r0=0x81000020u;r1=0;r2=0;r3=0;vita_hle__sceKernelCreateMutex();
     uint32_t resetMutexId=r0;
     r0=resetMutexId;vita_hle_sceKernelDeleteMutex();uint32_t resetDelete=r0;
@@ -538,13 +538,17 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     // main-thread stack above it instead of weakening the runtime default.
     if(vita_mem_init(0x81000000u,0x120000u)!=0)return -1;
     vita_heap_init(0x81001000u,0x80000u);sp=0x8110FFF0u;
-    vita_hle_thread_enter_main(0x81100000u,0x10000u);
+    vita_hle_thread_enter_main(0x81100000u,0x10000u,entry);
     const uint32_t userOpt=0x81000040u,threadOpt=0x81000060u,status=0x81000080u;
     const uint32_t info=0x810000A0u;
     const char* threadName="smoke-thread";
     for(uint32_t i=0;threadName[i]&&i<31u;i++)
         vita_write8(0x81000020u+i,static_cast<uint8_t>(threadName[i]));
     vita_write8(0x81000020u+static_cast<uint32_t>(strlen(threadName)),0);
+    vita_write32(info,0x80u);
+    r0=1;r1=info;r2=0;vita_hle__sceKernelGetThreadInfo();
+    bool mainInfoMatches=r0==0&&vita_read32(info+44u)==1u&&
+        vita_read32(info+48u)==entry&&vita_read8(info+8u)=='m';
     // Match the VitaSDK FW 3.60 layouts: wrapper { opt_param, reserved... }
     // and SceKernelThreadOptParam { size, attr, kStackMemType, ... }.
     vita_write32(userOpt,threadOpt);vita_write32(userOpt+4u,0);
@@ -581,7 +585,7 @@ extern "C" int vita_hle_thread_smoke(uint32_t entry) {
         "THREAD_SMOKE_RESULT id=%u wait=0x%08X status=%u delete=0x%08X",
         id,waitResult,threadStatus,deleteResult);
     vita_hle_thread_leave_main();vita_mem_free();
-    return infoMatches&&waitResult==0&&deleteResult==0&&threadStatus==42u?0:-1;
+    return mainInfoMatches&&infoMatches&&waitResult==0&&deleteResult==0&&threadStatus==42u?0:-1;
 }
 
 extern "C" int vita_hle_thread_has_active_workers(void) {
@@ -597,6 +601,11 @@ extern "C" int vita_hle_thread_has_active_workers(void) {
 }
 
 extern "C" void vita_hle_thread_reset(void) {
+    if(vita_hle_thread_has_active_workers()) {
+        __android_log_print(ANDROID_LOG_ERROR,HLE_TAG,
+            "THREAD_RESET_REFUSED: guest workers are still active.");
+        return;
+    }
     for(unsigned i=0;i<MAX_GUEST_THREADS;i++) {
         GuestThread* t=&g_threads[i];
         if(!t->used)continue;
