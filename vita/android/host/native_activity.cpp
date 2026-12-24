@@ -57,6 +57,9 @@ constexpr uint32_t kGuestHeapBytes = 256u * 1024u * 1024u;
 constexpr uint32_t kGuestStackBytes = 8u * 1024u * 1024u;
 constexpr uint64_t kGuestPageMask = 0xFFFu;
 bool g_guest_memory_ready = false;
+#ifdef VITA_HAS_TCC
+bool g_tcc_smoke_passed = false;
+#endif
 std::atomic<bool> g_module_load_running{false};
 pthread_t g_module_load_thread{};
 bool g_module_load_thread_started = false;
@@ -373,6 +376,14 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         "module_start returned r0=%u; dispatch hits=%u misses=%u traps=%u.",
         moduleStartResult, moduleStartHits, moduleStartMisses, moduleStartTraps);
 #elif defined(VITA_HAS_TCC)
+    if (!g_tcc_smoke_passed) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "TCC_MODULE_BUILD_BLOCKED: the ARM64 in-memory execution smoke test failed.");
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
     char moduleDir[1024] = {};
     char tccRoot[1024] = {};
     char vitaInclude[1024] = {};
@@ -606,7 +617,13 @@ void ANativeActivity_onCreate(ANativeActivity* activity, void*, size_t) {
     log_device_profile();
     log_vulkan_profile();
 #ifdef VITA_HAS_TCC
-    (void)vita_tcc_android_smoke();
+    const int tccSmokeResult = vita_tcc_android_smoke();
+    g_tcc_smoke_passed = tccSmokeResult == 0;
+    if (!g_tcc_smoke_passed) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "TINYCC_NOT_READY: module execution will be blocked (smoke=%d).",
+            tccSmokeResult);
+    }
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,
         "TINYCC_UNAVAILABLE: APK was built without the in-process ARM64 compiler.");
