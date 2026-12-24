@@ -85,14 +85,15 @@ jobs:
           set -euo pipefail
           VITARECOMP_SOURCE_DIR="$RUNNER_TEMP/vitarecomp" \
           VITA_NID_DB_DIR="$RUNNER_TEMP/vita-headers/db/360" \
-          LAUNCHER_ONLY=1 bash android/build_apk.sh --game p4g
+          VITA_HOST_ONLY=1 bash android/build_apk.sh --game p4g
           apk='private/p4g/apk/p4g.apk'
           test -s "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "package: name='io.github.p4grecomp'"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -q "launchable-activity: name='io.github.p4grecomp.Launcher'"
           unzip -l "$apk" | grep -q 'classes.dex'
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libvita_recomp_cli.so'
-          echo "PASS: original P4G launcher packaged with the on-device Vita static recompiler CLI."
+          unzip -l "$apk" | grep -q 'lib/arm64-v8a/libp4g.so'
+          echo "PASS: original P4G launcher packaged with the on-device Vita static recompiler CLI and ARM64 Vita runtime host; no game module is embedded yet."
 
       - name: Upload installable launcher APK
         uses: actions/upload-artifact@v4

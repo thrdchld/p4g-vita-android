@@ -41,9 +41,13 @@ elif [ -f "$root/android/$game/AndroidManifest.xml" ]; then
     la="$root/android/$game"
 fi
 vita_module=0
+vita_host_only=0
 if [ "$game" = p4g ] && [ -n "${VITA_GAME_MODULE_DIR:-}" ]; then
     vita_module=1
     skip_native=0
+elif [ "$game" = p4g ] && [ "${VITA_HOST_ONLY:-0}" = 1 ]; then
+    vita_host_only=1
+    skip_native=1
 elif [ "$launcher" = 1 ] && [ "${LAUNCHER_ONLY:-0}" = 1 ]; then
     echo "LAUNCHER_ONLY: no game library (Play will not start the game)"
     skip_native=1
@@ -71,6 +75,20 @@ if [ "$game" = "p4g" ]; then
     "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded \
         -o "$out/lib/arm64-v8a/libvita_recomp_cli.so" "$priv/vita-cli-build/libvita_recomp_cli.so"
 fi
+
+if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
+    : "${VITARECOMP_SOURCE_DIR:?VITARECOMP_SOURCE_DIR must point to the pinned vitarecomp checkout}"
+    cmake -S "$root/vita" -B "$priv/vita-host-build" \
+        -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+        -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+        -DVITARECOMP_SOURCE_DIR="$VITARECOMP_SOURCE_DIR" \
+        -DCMAKE_BUILD_TYPE=Release
+    cmake --build "$priv/vita-host-build" --target vita_android_host --parallel 2
+    test -s "$priv/vita-host-build/libvita_android_host.so"
+    "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded \
+        -o "$out/lib/arm64-v8a/libp4g.so" "$priv/vita-host-build/libvita_android_host.so"
+fi
+
 if [ "$vita_module" = 1 ]; then
     : "${VITARECOMP_SOURCE_DIR:?VITARECOMP_SOURCE_DIR must point to the pinned vitarecomp checkout}"
     test -f "$VITA_GAME_MODULE_DIR/recomp_funcs.c"
