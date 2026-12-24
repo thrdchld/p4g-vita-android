@@ -35,13 +35,18 @@ to install the separate synthetic NativeActivity test package.
   SceLibc allocator initialization, static constructors and `module_start`.
 - [x] Private build path that compiles local generated C into `libp4g.so` in
   the **original P4G launcher package**.
+- [x] Initial SceSysmem memory-block allocation, base/range lookup, info and
+  free-memory query HLE, with host-side regression coverage.
 - [x] Synthetic CI coverage for ARM/Thumb dispatch, module packaging and HLE
   symbol precedence.
 
 ## Not implemented or not validated yet
 
 - Real P4G-generated C has not yet been compiled and booted on the target tablet.
-- The current host handles the main executable path; full multi-module loading,
+- The current host reserves a 192 MiB guest heap and 8 MiB stack. Its initial
+SceSysmem allocator uses the guest heap bump allocator; freeing a memory-block
+UID does not yet reclaim its backing heap range. The host handles the main
+executable path; full multi-module loading,
   Vita relocation support and broad firmware/HLE coverage remain incomplete.
 - SceKernel thread/synchronization services, GXM rendering, audio, controller,
   touch and lifecycle behavior are not complete.
