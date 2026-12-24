@@ -124,6 +124,7 @@ final class VitaBatchAnalyzer {
                     rc = runner.run(moduleLog, "emit", elf.getAbsolutePath(), generated.getAbsolutePath(), "0");
                     if (rc != 0 || !generated.isFile() || generated.length() == 0)
                         throw new IOException("emit gagal atau source C kosong, exit=" + rc);
+                    VitaModuleConfig.write(elf, moduleOut);
                     sourceBytes = generated.length();
                     String report = read(moduleLog);
                     functions = metric(report, "functions\\s*:\\s*(\\d+)");

@@ -97,6 +97,13 @@ final class DiagnosticLogs {
     static Exported exportAnalysis(Context context) throws IOException {
         File sourceRoot = new File(VitaGameInstaller.analysisDir(context), "latest");
         if (!sourceRoot.isDirectory()) throw new IOException("Belum ada hasil analisis untuk diekspor.");
+        File moduleHeader = new File(sourceRoot, "vita_module_config.h");
+        if (!moduleHeader.isFile()) {
+            File analyzedElf = new File(sourceRoot, "eboot.elf");
+            if (!analyzedElf.isFile())
+                throw new IOException("ELF hasil ekstraksi tidak ditemukan. Source ini belum bisa dipaketkan untuk boot.");
+            VitaModuleConfig.write(analyzedElf, sourceRoot);
+        }
         List<File> files = new ArrayList<>();
         collectGeneratedSources(sourceRoot, sourceRoot, files);
         if (files.isEmpty()) throw new IOException("Belum ada source C hasil recompilasi.");
@@ -125,9 +132,9 @@ final class DiagnosticLogs {
                 byte[] buffer = new byte[64 * 1024];
                 zip.putNextEntry(new ZipEntry("README.txt"));
                 zip.write(("P4G Vita static recompilation output\n" +
-                    "Contains generated C source, import stubs, headers and analysis manifests only.\n" +
+                    "Contains generated C source, import stubs, Vita module_start config header and analysis manifests only.\n" +
                     "Original ELF/SELF/VPK game files and per-module binary inputs are intentionally excluded.\n" +
-                    "This is not a playable Android library; firmware/HLE and runtime integration remain incomplete.\n")
+                    "This is not a playable Android library; compile it with the private Vita host build and retain the matching analyzed eboot.elf on the device. HLE/GXM remain incomplete.\n")
                     .getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
                 String rootPath = sourceRoot.getCanonicalPath() + File.separator;

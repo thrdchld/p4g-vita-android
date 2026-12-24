@@ -18,7 +18,7 @@ python3 vita/tools/prepare_module.py \
   --nid-db /path/to/local/vita-headers/db/360
 ```
 
-The output directory contains `recomp_funcs.c`, one C source per import stub
+The output directory contains `recomp_funcs.c`, `vita_module_config.h` (parsed from `.sce_module_info`), one C source per import stub
 under `recomp_funcs_imports/`, and `vita_module_config.h`. Keep this directory
 outside the Git repository. It can contain large game-derived code.
 
@@ -147,6 +147,8 @@ Do not use `LAUNCHER_ONLY=1` for this private runtime build. The output remains
 private because it contains game-derived C code. It is not uploaded by CI.
 
 The launcher only enables **Play** when both the Vita host library and analyzed
-ELF are present. This first boot path is diagnostic: unsupported instructions
+ELF are present. The source exporter backfills `vita_module_config.h` from the
+already-extracted ELF when needed, so exporting an existing analysis does not
+rerun the long discovery/emission pass. This first boot path is diagnostic: unsupported instructions
 and imports stop with a named logcat trap. It does not imply that P4G is
 playable; GXM, HLE, constructors, module loading and other runtime work remain.
