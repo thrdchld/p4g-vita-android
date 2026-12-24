@@ -106,8 +106,24 @@ jobs:
           unzip -l "$apk" | grep -q 'lib/arm64-v8a/libp4g.so'
           unzip -l "$apk" | grep -q 'assets/p4g-tcc-headers.zip'
           unzip -p "$apk" assets/p4g-tcc-headers.zip > "$RUNNER_TEMP/p4g-tcc-headers.zip"
-          unzip -l "$RUNNER_TEMP/p4g-tcc-headers.zip" | grep -q 'tcc/android-include/math.h'
-          unzip -l "$RUNNER_TEMP/p4g-tcc-headers.zip" | grep -q 'vitarecomp/recomp_rt.h'
+          python3 - "$RUNNER_TEMP/p4g-tcc-headers.zip" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              entries = archive.infolist()
+              total = sum(item.file_size for item in entries)
+              if len(entries) > 2048:
+                  raise SystemExit(f"TCC asset entry count exceeds app limit: {len(entries)}")
+              if total > 64 * 1024 * 1024:
+                  raise SystemExit(f"TCC asset expansion exceeds app limit: {total} bytes")
+              names = set(archive.namelist())
+              for required in ("tcc/android-include/math.h",
+                               "tcc/android-include/stdint.h",
+                               "tcc/android-include/string.h",
+                               "vitarecomp/recomp_rt.h"):
+                  if required not in names:
+                      raise SystemExit(f"Missing required TCC asset: {required}")
+              print(f"PASS: TinyCC sysroot archive has {len(entries)} files / {total} uncompressed bytes.")
+          PY
           unzip -p "$apk" lib/arm64-v8a/libp4g.so > "$RUNNER_TEMP/libp4g.so"
           strings "$RUNNER_TEMP/libp4g.so" | grep -q 'TCC_ANDROID_JIT_SMOKE'
           echo "PASS: original P4G launcher packaged with the ARM64 Vita host and embedded TinyCC runtime probe; no game module is embedded yet."
