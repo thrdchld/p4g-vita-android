@@ -9,7 +9,7 @@
 #include "vitarecomp/dispatch.h"
 
 extern int vita_tcc_compile_module(const char *, const char *, const char *,
-    uint32_t *, uint32_t *, uint32_t *, char *, size_t);
+    uint32_t *, uint32_t *, uint32_t *, uint32_t *, char *, size_t);
 extern void vita_tcc_module_release(void);
 
 uint32_t r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, sp, lr;
@@ -121,18 +121,20 @@ int main(int argc, char **argv) {
     make_path(path, sizeof(path), module, "vita_module_config.h");
     write_file(path,
         "#define VITA_MODULE_START_ADDR 0x81000080u\n"
+        "#define VITA_MODULE_GP_VALUE 0x81000010u\n"
         "#define VITA_INIT_ARRAY_ADDR 0x00000000u\n"
         "#define VITA_INIT_ARRAY_COUNT 0u\n");
 
-    uint32_t entry = 0, init_address = 0, init_count = 0;
+    uint32_t entry = 0, gp_value = 0, init_address = 0, init_count = 0;
     char error[512] = {0};
     int result = vita_tcc_compile_module(module, argv[1], argv[2],
-        &entry, &init_address, &init_count, error, sizeof(error));
+        &entry, &gp_value, &init_address, &init_count, error, sizeof(error));
     if (result != 0) {
         fprintf(stderr, "module compile failed: %d %s\n", result, error);
         return 1;
     }
-    if (entry != 0x81000080u || init_address != 0 || init_count != 0 ||
+    if (entry != 0x81000080u || gp_value != 0x81000010u ||
+        init_address != 0 || init_count != 0 ||
         !g_table || g_count != 4) {
         fprintf(stderr, "module metadata/dispatch registration mismatch\n");
         return 1;
