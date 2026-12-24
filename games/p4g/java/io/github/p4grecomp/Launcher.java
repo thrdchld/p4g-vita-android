@@ -441,9 +441,11 @@ public class Launcher extends Activity {
             File analyzedElf=new File(analysisLatest,"eboot.elf");
             File generatedSource=new File(analysisLatest,"recomp_funcs.c");
             File moduleConfig=new File(analysisLatest,"vita_module_config.h");
+            File importStubs=new File(analysisLatest,"recomp_funcs_imports");
             File nativeHost=new File(getApplicationInfo().nativeLibraryDir,"libp4g.so");
             vitaRuntimeReady=VitaGameInstaller.installed(this)&&analyzedElf.isFile()
-                    &&generatedSource.isFile()&&moduleConfig.isFile()&&nativeHost.isFile();
+                    &&generatedSource.isFile()&&moduleConfig.isFile()
+                    &&importStubs.isDirectory()&&nativeHost.isFile();
         }catch(Exception ignored){}
         Button recomp=new Button(this);P4gTheme.button(recomp,true);recomp.setAllCaps(false);
         recomp.setText(t("Analizar y recompilar","Analyze & recompile"));recomp.setEnabled(hasExecutable);
