@@ -223,12 +223,18 @@ extern "C" void vita_hle_thread_leave_main(void) {
     finishThread(&g_mainThread,static_cast<int>(r0));g_currentThread=nullptr;pthread_mutex_unlock(&g_guestExecutionMutex);
 }
 extern "C" void vita_hle_sceKernelCreateThreadForUser(void) {
-    // The raw user export takes a 0x18-byte option block in r3. Its
-    // stack_size field is at offset +4; the normal export receives stackSize
-    // directly in r3.
-    uint32_t opt=r3;
-    uint32_t stackSize=opt?vita_read32(opt+4u):DEFAULT_STACK_SIZE;
-    r0=createThread(r1,static_cast<int>(r2),stackSize);
+    // FW 3.60's public wrapper takes sceKernelCreateThreadForUser_opt:
+    // a 0x18-byte structure whose first field is a pointer to the optional
+    // SceKernelThreadOptParam (0x1C bytes). Neither structure contains the
+    // requested stack size, so use the host's current default stack size.
+    const uint32_t userOpt=r3;
+    const uint32_t threadOpt=userOpt?vita_read32(userOpt):0;
+    const uint32_t optSize=threadOpt?vita_read32(threadOpt):0;
+    const uint32_t attr=(threadOpt&&optSize>=0x1Cu)?vita_read32(threadOpt+4u):0;
+    __android_log_print(ANDROID_LOG_INFO,HLE_TAG,
+        "THREAD_CREATE_USER option=0x%08X thread_option=0x%08X attr=0x%08X stack=%u",
+        userOpt,threadOpt,attr,DEFAULT_STACK_SIZE);
+    r0=createThread(r1,static_cast<int>(r2),DEFAULT_STACK_SIZE);
 }
 extern "C" void vita_hle_sceKernelCreateThread(void) { r0=createThread(r1,static_cast<int>(r2),r3); }
 extern "C" void vita_hle_sceKernelStartThread(void) {
@@ -492,11 +498,17 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
 extern "C" int vita_hle_thread_smoke(uint32_t entry) {
     if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
     vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main(0x8101F000u,0x1000u);
-    const uint32_t opt=0x81000040u,status=0x81000060u;
-    vita_write32(opt,0x18u);vita_write32(opt+4u,0x1000u);
-    vita_write32(opt+8u,0);vita_write32(opt+12u,0);
-    vita_write32(opt+16u,0);vita_write32(opt+20u,0);vita_write32(status,0);
-    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=opt;vita_hle_sceKernelCreateThreadForUser();
+    const uint32_t userOpt=0x81000040u,threadOpt=0x81000060u,status=0x81000080u;
+    // Match the VitaSDK FW 3.60 layouts: wrapper { opt_param, reserved... }
+    // and SceKernelThreadOptParam { size, attr, kStackMemType, ... }.
+    vita_write32(userOpt,threadOpt);vita_write32(userOpt+4u,0);
+    vita_write32(userOpt+8u,0);vita_write32(userOpt+12u,0);
+    vita_write32(userOpt+16u,0);vita_write32(userOpt+20u,0);
+    vita_write32(threadOpt,0x1Cu);vita_write32(threadOpt+4u,0);
+    vita_write32(threadOpt+8u,0);vita_write32(threadOpt+12u,0);
+    vita_write32(threadOpt+16u,0);vita_write32(threadOpt+20u,0);
+    vita_write32(threadOpt+24u,0);vita_write32(status,0);
+    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=userOpt;vita_hle_sceKernelCreateThreadForUser();
     uint32_t id=r0;if(id<0x100u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
     r0=id;r1=0;r2=0;vita_hle_sceKernelStartThread();
     if(r0!=0){vita_hle_thread_leave_main();vita_mem_free();return -1;}
