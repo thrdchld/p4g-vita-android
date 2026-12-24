@@ -348,9 +348,9 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
 
 #ifdef VITA_RECOMP_MODULE
     vita_register_functions();
+    r9 = VITA_MODULE_GP_VALUE;
     vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
                                VITA_MODULE_START_ADDR);
-    r9 = VITA_MODULE_GP_VALUE;
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "Vita module GP register initialized to 0x%08X.", r9);
     if (VITA_INIT_ARRAY_COUNT > 0) {
@@ -447,9 +447,9 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         return;
     }
 
+    r9 = moduleGp;
     vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
                                moduleStart);
-    r9 = moduleGp;
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "Vita module GP register initialized to 0x%08X.", r9);
     if (initArrayCount > 0) {
