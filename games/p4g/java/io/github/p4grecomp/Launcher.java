@@ -207,19 +207,13 @@ public class Launcher extends Activity {
 
     void onGamePicked(Uri uri) {
         String name = displayName(uri);
-        String lower = name.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".nsp") && !lower.endsWith(".xci")) {
-            tell(t("Arquivo inválido", "Not a game file"),
-                    t("Escolha o arquivo .nsp ou .xci do jogo base, não o arquivo de atualização.",
-                            "Choose the base game's .nsp or .xci file (not the update's)."));
+        if (name == null || !name.toLowerCase(Locale.ROOT).endsWith(".vpk")) {
+            tell("Format tidak didukung", "Pilih satu file game Vita berformat .vpk. ELF dan format lain tidak perlu dipilih manual.");
             return;
         }
-        try {
-            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (Exception ignored) {  // a provider without persistable grants: works while the app runs
-        }
-        prefs().edit().putString("uri", uri.toString()).putString("name", name)
-                .remove("p4g_prepared_uri").remove("direct_ready").apply();
+        try { getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch (Exception ignored) { }
+        prefs().edit().putString("uri", uri.toString()).putString("name", name).apply();
     }
 
     void onUpdatePicked(Uri uri) {
@@ -502,38 +496,34 @@ public class Launcher extends Activity {
         root.addView(status);
 
         if (!ready) {
-        P4gTheme.section(root, t("Preparação do jogo", "Game setup"));
-        addStorageMode(root);
-        addRow(root, t("Arquivo do jogo (.nsp / .xci)", "Game file (.nsp / .xci)"), t("Escolher", "Choose"),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        pick(PICK_GAME, "*/*", false);
-                    }
-                });
-        addRow(root, t("Atualização do P4G .nsp (opcional)", "P4G update .nsp (optional)"),
-                updateUri() == null ? t("Escolher", "Choose") : updateName(), v -> pick(PICK_UPDATE, "*/*", false));
-        addRow(root, t("Chaves (prod.keys)", "Keys (prod.keys)"), t("Escolher", "Choose"), new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                pick(PICK_KEYS, "*/*", true);
-            }
-        });
-
-
+        P4gTheme.section(root, t("Persiapan game Vita", "Vita game setup"));
+        addRow(root, "File game (.vpk)", gameUri() == null ? t("Pilih VPK", "Choose VPK") : gameName(),
+                v -> pick(PICK_GAME, "*/*", false));
         play = new Button(this);
         P4gTheme.button(play, true);
         play.setAllCaps(false);
-        play.setText(t("Preparar jogo", "Prepare"));
+        play.setText(t("Impor dan analisis VPK", "Import and analyze VPK"));
         play.setTextSize(18);
         root.addView(play, new LinearLayout.LayoutParams(-1, dp(54)));
         play.setOnClickListener(v -> {
-            if (!hasAccess()) askAccess();
-            else if (gameUri() == null || !gameReadable()) pick(PICK_GAME, "*/*", false);
-            else if (directMode() && !updateReadable()) recoverDirectUpdate();
-            else if (!hasKeys()) pick(PICK_KEYS, "*/*", true);
-            else { prefs().edit().remove("p4g_prepared_uri").apply(); prepare(); }
+            if (gameUri() == null || !gameReadable()) pick(PICK_GAME, "*/*", false);
+            else prepare();
         });
+        if (VitaGameInstaller.installed(this)) {
+            TextView inventory = new TextView(this);
+            inventory.setText(VitaGameInstaller.installedSummary(this));
+            inventory.setTextColor(Color.LTGRAY);
+            inventory.setTextSize(13);
+            inventory.setPadding(0, dp(10), 0, dp(10));
+            root.addView(inventory);
+        }
+        TextView note = new TextView(this);
+        note.setText(t("Tahap ini menguji ekstraksi VPK, metadata, dan deteksi ELF ARM. Recompilasi serta runtime Vita masih tahap eksperimen dan belum diaktifkan sebagai tombol Play.",
+                "This stage tests VPK extraction, metadata, and ARM ELF discovery. Vita recompilation and runtime remain experimental and are not enabled as Play yet."));
+        note.setTextColor(Color.LTGRAY);
+        note.setTextSize(13);
+        note.setPadding(0, dp(8), 0, dp(8));
+        root.addView(note);
         addLauncherSettings(root);
         ScrollView setup = new ScrollView(this);
         setup.setBackgroundColor(P4gTheme.BACKGROUND);
@@ -891,68 +881,19 @@ public class Launcher extends Activity {
     void refresh() {
         if (installingShaders || importingSaves || isFinishing() || isDestroyed()) return;
         final int generation = ++refreshGeneration;
-        play.setEnabled(false);
-        status.setText(t("Verificando a instalação…", "Checking preparation…"));
+        if (play != null) play.setEnabled(false);
+        status.setText("Memeriksa inventaris VPK…");
         new Thread(() -> {
-            final boolean access = hasAccess();
-            if (access && new File(dataDir(), "game/installed.tsv").isFile()) runOnUiThread(() -> {
-                if (generation == refreshGeneration && !isFinishing() && !isDestroyed()) {
-                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    status.setText(t("Verificando os dados instalados…", "Checking or moving installed game data…"));
-                }
-            });
-            final boolean direct = directMode();
-            final String base = gameUri();
-            final boolean keys = hasKeys();
-            final boolean directBaseReadable = access && direct && base != null && gameReadable();
-            final boolean updateMissing = directBaseReadable && !updateReadable();
-            boolean checkedReady = false;
-            String storageProblem = "";
-            try {
-                checkedReady = direct ? directBaseReadable && !updateMissing && keys &&
-                        base.equals(prefs().getString("direct_ready", "")) : access && installedReady();
-            } catch (Exception e) {
-                storageProblem = String.valueOf(e.getMessage());
-                Log.w("P4G-Launch", "Could not check installed game data", e);
-            }
-            final boolean ready = checkedReady;
-            final String storageError = storageProblem;
-            final boolean readable = direct ? directBaseReadable : access && !ready && base != null && gameReadable();
-            String preparationError;
-            try { preparationError = access ? PreparationFiles.failure(InstalledGameFiles.shaders(installationDir(this))) : ""; }
-            catch (Exception e) { preparationError = String.valueOf(e.getMessage()); }
-            final String shaderError = preparationError;
+            boolean installed = VitaGameInstaller.installed(this);
+            String summary = installed ? VitaGameInstaller.installedSummary(this) : "Belum ada VPK yang diimpor.";
             runOnUiThread(() -> {
                 if (generation != refreshGeneration || isFinishing() || isDestroyed()) return;
-                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                readyForPlay = ready;
-                load();
-                for (Option o : options) {
-                    o.select(config.get(o.key));
-                }
-                build(ready);
-                updateButtons(getWindow().getDecorView());
-                play.setEnabled(true);
-                if (ready) {
-                    String revision;
-                    try { revision = directMode() ? gameName() : InstalledGameFiles.revision(InstalledGameFiles.game(installationDir(this))); }
-                    catch (Exception e) { revision = "unknown"; }
-                    status.setText(t("Pronto para jogar · " + revision, "Ready to play · " + revision));
-                    play.setText(t("Jogar", "Play"));
-                } else {
-                    String game = gameUri() == null ? t("Nenhum jogo selecionado", "No game selected") : gameName();
-                    status.setText(game + "\nprod.keys: " + (keys ? t("selecionado", "selected") : t("não selecionado", "not selected")) +
-                        (!access ? t("\nPermita o acesso aos arquivos para preparar o jogo.", "\nAllow file access to prepare the game.") :
-                         !readable && gameUri() != null ? t("\nSelecione novamente o arquivo do jogo.", "\nSelect the game file again.") :
-                         updateMissing ? t("\nAtualização não encontrada. Selecione novamente o NSP ou use só o jogo base.", "\nUpdate not found. Select the NSP again or use just the base game.") :
-                         readable && keys && directMode() ? t("\nMantenha o arquivo acessível para jogar.", "\nKeep the file accessible to play.") :
-                         readable && keys ? t("\nInstale os dados para continuar. Mantenha o NSP/XCI até o fim da instalação.", "\nInstall the game data to continue. Keep the NSP/XCI until installation finishes.") : "") +
-                        (storageError.isEmpty() ? "" : "\n" + storageError) +
-                        (shaderError.isEmpty() ? "" : t("\nFalha ao gerar shaders:\n", "\nShader generation failed:\n") + shaderError));
-                    play.setText(updateMissing ? t("Resolver atualização", "Resolve update") : t("Preparar jogo", "Prepare"));
-                }
+                readyForPlay = false;
+                build(false);
+                if (play != null) play.setEnabled(true);
+                status.setText(summary);
             });
-        }, "P4G-setup-check").start();
+        }, "Vita-vpk-check").start();
     }
 
     void updateButtons(View v) {
