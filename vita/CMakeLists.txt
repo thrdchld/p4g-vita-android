@@ -30,6 +30,14 @@ target_compile_options(vita_android_host PRIVATE
     -Wall -Wextra -Wpedantic -fvisibility=hidden
 )
 
+# Keep all three diagnostic entry points in the APK even when a synthetic
+# module does not exercise every trap category (linker section GC is enabled).
+target_link_options(vita_android_host PRIVATE
+    "LINKER:--undefined=vita_trap_unimpl"
+    "LINKER:--undefined=vita_trap_indirect"
+    "LINKER:--undefined=vita_trap_import"
+)
+
 if(DEFINED VITA_SYNTHETIC_RECOMP_SOURCE)
     if(NOT EXISTS "${VITA_SYNTHETIC_RECOMP_SOURCE}")
         message(FATAL_ERROR "VITA_SYNTHETIC_RECOMP_SOURCE does not exist.")

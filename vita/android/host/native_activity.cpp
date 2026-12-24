@@ -66,18 +66,11 @@ bool is_arm_elf32(const char* path) {
 }
 
 void try_load_local_module(ANativeActivity* activity) {
-    if (!activity) return;
-    const char* data_path = activity->externalDataPath
-        ? activity->externalDataPath : activity->internalDataPath;
-    if (!data_path) {
-        __android_log_print(ANDROID_LOG_ERROR, kTag,
-            "No app data directory is available; cannot locate the local ELF.");
-        return;
-    }
+    if (!activity || !activity->internalDataPath) return;
 
     char path[1024] = {};
     const int written = std::snprintf(path, sizeof(path),
-        "%s/vita/eboot.elf", data_path);
+        "%s/vita/eboot.elf", activity->internalDataPath);
     if (written <= 0 || static_cast<size_t>(written) >= sizeof(path)) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
                             "Local module path is too long.");

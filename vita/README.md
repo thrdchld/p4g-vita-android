@@ -51,21 +51,16 @@ and checks the result. It never contains game data or generated P4G code.
 
 ## Collecting a device test log
 
-Install the APK, then copy your own already-decrypted ELF to the app-specific
-external storage path. This avoids root access and does not require changing
-Android permissions. From a computer with Android platform-tools:
+Install the APK, place your own already-decrypted module at the app-private
+path `files/vita/eboot.elf`, and launch the app. Capture diagnostics from a
+computer with Android platform-tools:
 
 ```sh
-adb install vita-android-host.apk
-adb shell mkdir -p /sdcard/Android/data/org.thrdchld.vitaandroidhost/files/vita
-adb push /path/to/your/decrypted/eboot.elf /sdcard/Android/data/org.thrdchld.vitaandroidhost/files/vita/eboot.elf
 adb logcat -c
 adb shell am force-stop org.thrdchld.vitaandroidhost
 adb shell monkey -p org.thrdchld.vitaandroidhost 1
-adb logcat -d -v threadtime -s VitaAndroidHost:I
+adb logcat -d -v threadtime -s VitaAndroidHost:E VitaAndroidHost:F
 ```
-
-If the device denies writing to `Android/data`, use an Android file manager's app-specific storage view or the SAF-capable file transfer method supported by your device. The host also checks its internal app directory as a fallback.
 
 For a complete report including startup information:
 
