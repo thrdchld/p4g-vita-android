@@ -25,6 +25,7 @@ public class VitaLogsActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         Button back=button("Kembali",false); root.addView(back,new LinearLayout.LayoutParams(-1,dp(44)));
         refresh.setOnClickListener(v->loadLogs()); export.setOnClickListener(v->exportLogs()); clear.setOnClickListener(v->confirmClear());
+        exportSources.setOnClickListener(v->exportSources());
         back.setOnClickListener(v->finish()); setContentView(root); loadLogs();
     }
     private Button button(String text,boolean primary){Button b=new Button(this);P4gTheme.button(b,primary);b.setAllCaps(false);b.setText(text);return b;}
@@ -52,6 +53,15 @@ public class VitaLogsActivity extends Activity {
             startActivity(Intent.createChooser(share,"Bagikan log diagnostik"));
             Toast.makeText(this,"Log disimpan di Downloads/"+e.name,Toast.LENGTH_LONG).show();
         }catch(Exception e){new P4gDialog.Builder(this).setTitle("Ekspor log gagal").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK",null).show();}
+    }
+    private void exportSources(){
+        try{
+            DiagnosticLogs.Exported e=DiagnosticLogs.exportAnalysis(this);
+            Intent share=new Intent(Intent.ACTION_SEND);share.setType("application/zip");share.putExtra(Intent.EXTRA_STREAM,e.uri);
+            share.putExtra(Intent.EXTRA_SUBJECT,"P4G Vita generated recompilation sources");share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share,"Bagikan source hasil recompilasi"));
+            Toast.makeText(this,"Source disimpan di Downloads/"+e.name,Toast.LENGTH_LONG).show();
+        }catch(Exception e){new P4gDialog.Builder(this).setTitle("Ekspor source gagal").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK",null).show();}
     }
     private void confirmClear(){
         new P4gDialog.Builder(this).setTitle("Hapus log diagnostik?")
