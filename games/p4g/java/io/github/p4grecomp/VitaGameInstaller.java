@@ -235,7 +235,7 @@ final class VitaGameInstaller {
     }
 
     private static void report(ProgressListener l,String stage,int pct,long current,long total,String detail) {
-        if(l!=null) l.onProgress(stage,Math.max(0,Math.min(100,pct)),current,total,detail);
+        if(l!=null) l.onProgress(stage,pct<0?pct:Math.max(0,Math.min(100,pct)),current,total,detail);
     }
     private static void checkCancelled(AtomicBoolean c)throws IOException {
         if(Thread.currentThread().isInterrupted()||(c!=null&&c.get())) throw new IOException("Import dibatalkan pengguna.");

@@ -10,7 +10,8 @@ import java.util.Map;
 final class Lang {
     private static final String[] CODES = {"id", "en", "pt", "es", "fr", "de"};
     private static final String[] NAMES = {"Bahasa Indonesia", "English", "Português (Brasil)", "Español", "Français", "Deutsch"};
-    private static final Map<String, String> ID = new HashMap<>();\n    private static final Map<String, String> ES = new HashMap<>();
+    private static final Map<String, String> ID = new HashMap<>();
+    private static final Map<String, String> ES = new HashMap<>();
     private static final Map<String, String> FR = new HashMap<>();
     private static final Map<String, String> DE = new HashMap<>();
     private static String language = "id";
@@ -151,7 +152,9 @@ final class Lang {
 
     private Lang() {}
 
-    private static void addId(String english, String indonesian) { ID.put(english, indonesian); }\n\n    private static void add(String english, String spanish, String french, String german) {
+    private static void addId(String english, String indonesian) { ID.put(english, indonesian); }
+
+    private static void add(String english, String spanish, String french, String german) {
         ES.put(english, spanish);
         FR.put(english, french);
         DE.put(english, german);
@@ -178,7 +181,8 @@ final class Lang {
     }
 
     static String t(String portugueseText, String english) {
-        if (language.equals("id")) return translated(ID, english);\n        if (language.equals("pt")) return portugueseText;
+        if (language.equals("id")) return translated(ID, english);
+        if (language.equals("pt")) return portugueseText;
         if (language.equals("es")) return translated(ES, english);
         if (language.equals("fr")) return translated(FR, english);
         if (language.equals("de")) return translated(DE, english);

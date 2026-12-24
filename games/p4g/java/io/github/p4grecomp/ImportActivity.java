@@ -48,8 +48,10 @@ public class ImportActivity extends Activity {
             try {
                 result=VitaGameInstaller.importVpk(getContentResolver(),uri,this,(stage,pct,current,total,detail)->ui.post(()->{
                     if(isFinishing()||isDestroyed())return;
-                    stageText.setText(stage);progress.setProgress(pct);percentText.setText(pct+"%");
-                    detailText.setText(detail+(total>0?"\n"+bytes(current)+" / "+bytes(total):""));
+                    stageText.setText(stage);
+                    if(pct<0){progress.setIndeterminate(true);percentText.setText("…");}
+                    else{progress.setIndeterminate(false);progress.setProgress(pct);percentText.setText(pct+"%");}
+                    detailText.setText(detail+"\n"+bytes(current)+(total>0?" / "+bytes(total):""));
                 }),cancelled);
             } catch(Exception e) {error=e.getClass().getSimpleName()+": "+String.valueOf(e.getMessage());}
             final VitaGameInstaller.Result done=result;final String failure=error;
@@ -57,7 +59,7 @@ public class ImportActivity extends Activity {
                 if(isFinishing()||isDestroyed())return;
                 finished=true;cancelButton.setEnabled(false);
                 if(failure!=null){VitaGameInstaller.log(this,"ERROR","ImportActivity: "+failure);finishFailure(failure);return;}
-                stageText.setText("Impor selesai");progress.setProgress(100);percentText.setText("100%");
+                stageText.setText("Impor selesai");progress.setIndeterminate(false);progress.setProgress(100);percentText.setText("100%");
                 detailText.setText(done.summary()+"\n\nVPK sudah diekstrak. Tahap berikutnya adalah analisis dan recompilasi executable.");
                 cancelButton.setText("Kembali");cancelButton.setEnabled(true);cancelButton.setOnClickListener(v->{setResult(RESULT_OK);finish();});
             });

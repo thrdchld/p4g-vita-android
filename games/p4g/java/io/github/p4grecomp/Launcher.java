@@ -421,24 +421,24 @@ public class Launcher extends Activity {
         status=new TextView(this);status.setTextColor(P4gTheme.MUTED);status.setTextSize(13);
         status.setText(VitaGameInstaller.installed(this)?"Paket game sudah diimpor.":"Belum ada game Vita yang dipilih.");root.addView(status);
 
-        P4gTheme.section(root,t("Paket game","Game package"));
-        addRow(root,"File game (.vpk)",gameUri()==null?t("Belum dipilih","Not selected"):gameName(),v->pick(PICK_GAME,"*/*",false));
+        P4gTheme.section(root,t("Pacote do jogo","Game package"));
+        addRow(root,"File game (.vpk)",gameUri()==null?t("Não selecionado","Not selected"):gameName(),v->pick(PICK_GAME,"*/*",false));
         Button importButton=new Button(this);P4gTheme.button(importButton,true);importButton.setAllCaps(false);
-        importButton.setText(t("Impor VPK","Import VPK"));importButton.setEnabled(gameUri()!=null&&gameReadable());
+        importButton.setText(t("Importar VPK","Import VPK"));importButton.setEnabled(gameUri()!=null&&gameReadable());
         LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(-1,dp(50));ip.topMargin=dp(8);root.addView(importButton,ip);
         importButton.setOnClickListener(v->{if(gameUri()==null||!gameReadable()){pick(PICK_GAME,"*/*",false);return;}prepare();});
 
-        P4gTheme.section(root,t("Game terpasang","Installed game"));
+        P4gTheme.section(root,t("Jogo instalado","Installed game"));
         TextView inventory=new TextView(this);inventory.setText(VitaGameInstaller.installedSummary(this));
         inventory.setTextColor(P4gTheme.TEXT);inventory.setTextSize(13);inventory.setPadding(dp(10),dp(10),dp(10),dp(10));
         inventory.setBackgroundColor(P4gTheme.PANEL);root.addView(inventory,new LinearLayout.LayoutParams(-1,-2));
         boolean hasExecutable=false;
         try{hasExecutable=VitaGameInstaller.mainExecutable(this)!=null;}catch(Exception ignored){}
         Button recomp=new Button(this);P4gTheme.button(recomp,true);recomp.setAllCaps(false);
-        recomp.setText(t("Analisis & recompilasi","Analyze & recompile"));recomp.setEnabled(hasExecutable);
+        recomp.setText(t("Analisar e recompilar","Analyze & recompile"));recomp.setEnabled(hasExecutable);
         LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-1,dp(52));rp.topMargin=dp(14);root.addView(recomp,rp);
         recomp.setOnClickListener(v->startActivity(new Intent(this,VitaRecompActivity.class)));
-        Button logs=new Button(this);P4gTheme.button(logs,false);logs.setAllCaps(false);logs.setText(t("Log diagnostik","Diagnostic logs"));
+        Button logs=new Button(this);P4gTheme.button(logs,false);logs.setAllCaps(false);logs.setText(t("Registros de diagnóstico","Diagnostic logs"));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.topMargin=dp(6);root.addView(logs,lp);
         logs.setOnClickListener(v->startActivity(new Intent(this,VitaLogsActivity.class)));
         TextView limitation=new TextView(this);
