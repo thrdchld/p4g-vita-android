@@ -100,16 +100,19 @@ if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
         -o "$out/lib/arm64-v8a/libp4g.so" "$priv/vita-host-build/libvita_android_host.so"
     if [ -n "${VITA_TCC_LIBRARY:-}" ]; then
         nm="$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-nm"
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_read32'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_write32'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_trap_import'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_hle_sceKernelCreateThread'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_tcc_compile_module'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_dispatch_init'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q ' r0'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q ' sp'
-        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q ' flag_n'
-    fi
+        exports="$priv/vita-host-exports.txt"
+        echo "Inspecting dynamic exports required by the in-process TinyCC linker."
+        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" > "$exports"
+        for symbol in vita_read32 vita_write32 vita_trap_import vita_hle_sceKernelCreateThread \
+                      vita_tcc_compile_module vita_dispatch_init r0 sp flag_n; do
+            if ! grep -q "$symbol" "$exports"; then
+                echo "ERROR: required dynamic symbol is missing: $symbol" >&2
+                grep -E 'vita_(read|write|dispatch|trap|hle|tcc)' "$exports" | head -80 >&2 || true
+                exit 1
+            fi
+        done
+        echo "PASS: TinyCC can resolve exported Vita CPU state, dispatcher, memory, HLE and compiler symbols."
+    fifi
 fi
 
 if [ "$vita_module" = 1 ]; then
