@@ -190,7 +190,15 @@ static int configure_compiler(TCCState *state, const char *tcc_root,
     tcc_set_lib_path(state, tcc_root);
     if (tcc_set_options(state, "-nostdlib -fPIC") != 0) return -3;
     if (tcc_add_sysinclude_path(state, tcc_include) != 0) return -4;
-    if (tcc_add_include_path(state, vita_include) != 0) return -5;
+    char android_include[PATH_MAX], android_target_include[PATH_MAX];
+    n = snprintf(android_include, sizeof(android_include), "%s/android-include", tcc_root);
+    if (n <= 0 || (size_t)n >= sizeof(android_include)) return -5;
+    n = snprintf(android_target_include, sizeof(android_target_include),
+                 "%s/android-target-include", tcc_root);
+    if (n <= 0 || (size_t)n >= sizeof(android_target_include)) return -6;
+    if (tcc_add_sysinclude_path(state, android_target_include) != 0) return -7;
+    if (tcc_add_sysinclude_path(state, android_include) != 0) return -8;
+    if (tcc_add_include_path(state, vita_include) != 0) return -9;
     return 0;
 }
 

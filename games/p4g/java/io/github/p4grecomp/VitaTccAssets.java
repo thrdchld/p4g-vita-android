@@ -24,7 +24,8 @@ final class VitaTccAssets {
         File marker = new File(root, ".version");
         File tccHeader = new File(root, "tcc/include/stdint.h");
         File vitaHeader = new File(root, "vitarecomp/recomp_rt.h");
-        if (marker.isFile() && tccHeader.isFile() && vitaHeader.isFile()) {
+        File androidMathHeader = new File(root, "tcc/android-include/math.h");
+        if (marker.isFile() && tccHeader.isFile() && vitaHeader.isFile() && androidMathHeader.isFile()) {
             String installed = new String(Files.readAllBytes(marker.toPath()), StandardCharsets.UTF_8);
             if (VERSION.equals(installed)) return root;
         }
@@ -65,8 +66,8 @@ final class VitaTccAssets {
                 zip.closeEntry();
             }
         }
-        if (!tccHeader.isFile() || !vitaHeader.isFile())
-            throw new IOException("Paket header TinyCC/Vita tidak lengkap.");
+        if (!tccHeader.isFile() || !vitaHeader.isFile() || !androidMathHeader.isFile())
+            throw new IOException("Paket header TinyCC/Vita/Android tidak lengkap.");
         Files.write(marker.toPath(), VERSION.getBytes(StandardCharsets.UTF_8));
         return root;
     }

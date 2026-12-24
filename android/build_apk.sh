@@ -159,11 +159,14 @@ PY
     if [ -d "$la/assets" ]; then cp -R "$la/assets/." "$st/assets/"; fi
     if [ "$game" = "p4g" ] && [ -n "${VITA_TCC_SOURCE_DIR:-}" ]; then
         : "${VITARECOMP_SOURCE_DIR:?VITARECOMP_SOURCE_DIR must point to the pinned vitarecomp checkout}"
-        python3 -I - "$VITA_TCC_SOURCE_DIR" "$VITARECOMP_SOURCE_DIR/include/vitarecomp" "$st/assets/p4g-tcc-headers.zip" <<'PY'
+        python3 -I - "$VITA_TCC_SOURCE_DIR" "$VITARECOMP_SOURCE_DIR/include/vitarecomp" \
+    "$ndk/toolchains/llvm/prebuilt/$host/sysroot/usr/include" \
+    "$st/assets/p4g-tcc-headers.zip" <<'PY'
 import pathlib, sys, zipfile
-tcc, vita, output = map(pathlib.Path, sys.argv[1:])
-if not (tcc / "include").is_dir() or not (vita / "recomp_rt.h").is_file():
-    raise SystemExit("TinyCC or Vita runtime headers are incomplete")
+tcc, vita, android_include, output = map(pathlib.Path, sys.argv[1:])
+android_target = android_include / "aarch64-linux-android"
+if not (tcc / "include").is_dir() or not (vita / "recomp_rt.h").is_file() or not (android_include / "math.h").is_file():
+    raise SystemExit("TinyCC, Vita runtime, or Android NDK headers are incomplete")
 output.parent.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
     for path in sorted((tcc / "include").rglob("*")):
@@ -172,6 +175,13 @@ with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as arch
     archive.write(tcc / "tcclib.h", "tcc/tcclib.h")
     for path in sorted(vita.rglob("*.h")):
         archive.write(path, pathlib.PurePosixPath("vitarecomp") / path.relative_to(vita))
+    for path in sorted(android_include.rglob("*")):
+        if path.is_file():
+            archive.write(path, pathlib.PurePosixPath("tcc/android-include") / path.relative_to(android_include))
+    if android_target.is_dir():
+        for path in sorted(android_target.rglob("*")):
+            if path.is_file():
+                archive.write(path, pathlib.PurePosixPath("tcc/android-target-include") / path.relative_to(android_target))
     archive.writestr("version.txt", "tinycc-257aef9acafb23674d92ddef49299d394ce97740\n")
 print(f"Packaged TinyCC/Vita C headers: {output.stat().st_size} bytes")
 PY
