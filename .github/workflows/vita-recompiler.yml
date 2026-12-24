@@ -127,6 +127,7 @@ jobs:
           python3 tests/synthetic/test_prepare_module.py
           python3 tests/synthetic/test_split_recomp.py
           python3 tests/synthetic/test_audit_imports.py
+          python3 tests/synthetic/test_module_link_plan.py
 
       - name: Verify recompiler executable
         shell: bash
