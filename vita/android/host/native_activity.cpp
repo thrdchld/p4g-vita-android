@@ -524,9 +524,9 @@ void start_module_loader(ANativeActivity* activity) {
     int attr_rc = pthread_attr_init(&attributes);
     if (attr_rc == 0) {
         attr_rc = pthread_attr_setstacksize(&attributes, 4u * 1024u * 1024u);
+        if (attr_rc != 0) pthread_attr_destroy(&attributes);
     }
     if (attr_rc != 0) {
-        if (attr_rc == 0) pthread_attr_destroy(&attributes);
         delete context;
         g_module_load_running.store(false, std::memory_order_release);
         __android_log_print(ANDROID_LOG_ERROR, kTag,
