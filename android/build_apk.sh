@@ -105,7 +105,8 @@ if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
         "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" > "$exports"
         for symbol in vita_read32 vita_write32 vita_trap_import \
                       vita_hle_sceKernelCreateThread vita_hle_sceIoOpen \
-                      vita_hle_sceIoRead vita_hle_sceIoGetstat vita_hle_malloc vita_hle_free \
+                      vita_hle_sceIoRead vita_hle_sceIoGetstat vita_hle_sceIoDopen \
+                      vita_hle_sceIoDread vita_hle_sceIoDclose vita_hle_malloc vita_hle_free \
                       vita_hle___cxa_atexit vita_hle___cxa_guard_acquire \
                       vita_tcc_compile_module vita_dispatch_init r0 sp flag_n; do
             if ! grep -q "$symbol" "$exports"; then

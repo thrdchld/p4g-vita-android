@@ -19,6 +19,8 @@ void vita_hle_io_init(const char *,const char *);
 void vita_hle_sceIoOpen(void);void vita_hle_sceIoRead(void);
 void vita_hle_sceIoWrite(void);void vita_hle_sceIoClose(void);
 void vita_hle_sceIoLseek32(void);void vita_hle_sceIoGetstat(void);
+void vita_hle_sceIoDopen(void);void vita_hle_sceIoDread(void);
+void vita_hle_sceIoDclose(void);
 }
 static constexpr uint32_t BASE=0x81000000u;
 static uint8_t memory[1<<20];
@@ -59,6 +61,16 @@ int main(){
  r0=fd;vita_hle_sceIoClose();assert(r0==0);
  r0=PATH;r1=STAT;vita_hle_sceIoGetstat();assert(r0==0);
  uint64_t size=0;memcpy(&size,vita_mem_ptr(STAT+8,8),8);assert(size==4);
+ guest_string(PATH,"app0:/data");
+ r0=PATH;vita_hle_sceIoDopen();int dirfd=static_cast<int>(r0);assert(dirfd>0);
+ bool found=false;
+ for(int i=0;i<16&&!found;i++){
+  r0=static_cast<uint32_t>(dirfd);r1=STAT;vita_hle_sceIoDread();
+  if(r0==0)break;assert(r0==1);
+  char name[256]={0};memcpy(name,vita_mem_ptr(STAT+0x58,256),256);
+  if(strcmp(name,"hello.txt")==0)found=true;
+ }
+ assert(found);r0=static_cast<uint32_t>(dirfd);vita_hle_sceIoDclose();assert(r0==0);
  guest_string(PATH,"app0:/../outside");
  r0=PATH;r1=1;r2=0;vita_hle_sceIoOpen();assert((r0&0xffff0000u)==0x80010000u&&(r0&0xffffu)==EACCES);
  guest_string(PATH,"app0:/data/hello.txt");
