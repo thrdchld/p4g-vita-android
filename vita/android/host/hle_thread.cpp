@@ -28,6 +28,7 @@ extern "C" void vita_hle__sceKernelLockMutex(void);
 extern "C" void vita_hle__sceKernelCreateEventFlag(void);
 extern "C" void vita_hle__sceKernelPollEventFlag(void);
 extern "C" void vita_hle__sceKernelGetThreadInfo(void);
+extern "C" void vita_hle_thread_reset(void);
 
 struct GuestCpuContext {
     uint32_t r[13], sp, lr;
@@ -512,11 +513,22 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     bool eventCleared=(r0==HLE_ERROR);
     r0=eventId;vita_hle_sceKernelDeleteEventFlag();uint32_t eventDelete=r0;
 
+    // Leave one synchronization object alive so reset must destroy it,
+    // reset UID counters, and permit a clean second runtime initialization.
+    r0=0x81000020u;r1=0;r2=0;r3=0;vita_hle__sceKernelCreateMutex();
+    uint32_t orphanMutexId=r0;
+    vita_hle_thread_leave_main();
+    vita_hle_thread_reset();
+    vita_hle_thread_enter_main(0x81100000u,0x10000u);
+    r0=0x81000020u;r1=0;r2=0;r3=0;vita_hle__sceKernelCreateMutex();
+    uint32_t resetMutexId=r0;
+    r0=resetMutexId;vita_hle_sceKernelDeleteMutex();uint32_t resetDelete=r0;
     vita_hle_thread_leave_main();vita_mem_free();
     return semaWaitResult==0&&threadWaitResult==0&&threadDeleteResult==0&&
         semaDeleteResult==0&&mutexId>=0x200u&&mutexLock==0&&mutexTry==0&&
         mutexUnlock==0&&mutexDelete==0&&eventId>=0x400u&&eventSet==0&&
-        eventPoll==0&&eventBits==1&&eventClear==0&&eventCleared&&eventDelete==0?0:-1;
+        eventPoll==0&&eventBits==1&&eventClear==0&&eventCleared&&eventDelete==0&&
+        orphanMutexId>=0x200u&&resetMutexId==0x200u&&resetDelete==0?0:-1;
 }
 
 /** CI-only real-thread smoke using a synthetic translated entry point. */
@@ -603,7 +615,13 @@ extern "C" void vita_hle_thread_reset(void) {
         memset(&g_mainThread,0,sizeof(g_mainThread));
         g_mainSyncInitialized=false;
     }
+    // No guest workers remain when the host calls reset, so all HLE
+    // synchronization objects can now be destroyed safely as well.
+    for(auto& object:g_mutexes)if(object.used)deleteSyncObject(&object);
+    for(auto& object:g_semas)if(object.used)deleteSyncObject(&object);
+    for(auto& object:g_events)if(object.used)deleteSyncObject(&object);
     g_nextThreadId=0x100;
+    g_nextMutexId=0x200;g_nextSemaId=0x300;g_nextEventId=0x400;
     g_currentThread=nullptr;
 }
 
