@@ -332,10 +332,13 @@ void try_load_local_module(ANativeActivity* activity) {
         VITA_MODULE_START_ADDR);
     vita_dispatch(0, VITA_MODULE_START_ADDR);
     const uint32_t moduleStartResult = r0;
+    const uint32_t moduleStartHits = vita_dispatch_hits();
+    const uint32_t moduleStartMisses = vita_dispatch_misses();
+    const uint32_t moduleStartTraps = vita_trap_count();
     vita_hle_thread_leave_main();
     __android_log_print(ANDROID_LOG_INFO, kTag,
         "module_start returned r0=%u; dispatch hits=%u misses=%u traps=%u.",
-        moduleStartResult, vita_dispatch_hits(), vita_dispatch_misses(), vita_trap_count());
+        moduleStartResult, moduleStartHits, moduleStartMisses, moduleStartTraps);
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,
         "ELF mapped, but no generated module is linked; execution skipped.");
