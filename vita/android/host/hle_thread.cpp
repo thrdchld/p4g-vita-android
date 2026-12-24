@@ -449,16 +449,21 @@ extern "C" void vita_hle_sceKernelDeleteEventFlag(void) {
 
 /** Host-only sync smoke: the worker signals a semaphore before returning. */
 extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
-    if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
-    vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main(0x8101F000u,0x1000u);
+    if(vita_mem_init(0x81000000u,0x120000u)!=0)return -1;
+    vita_heap_init(0x81001000u,0x80000u);sp=0x8110FFF0u;
+    vita_hle_thread_enter_main(0x81100000u,0x10000u);
     r0=0x81000020u;r1=0;r2=0;r3=1;vita_hle__sceKernelCreateSema();
     uint32_t semaId=r0;
     if(semaId<0x300u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
-    const uint32_t opt=0x81000040u;
-    vita_write32(opt,0x18u);vita_write32(opt+4u,0x1000u);
-    vita_write32(opt+8u,0);vita_write32(opt+12u,0);
-    vita_write32(opt+16u,0);vita_write32(opt+20u,0);
-    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=opt;vita_hle_sceKernelCreateThreadForUser();
+    const uint32_t userOpt=0x81000040u,threadOpt=0x81000060u;
+    vita_write32(userOpt,threadOpt);vita_write32(userOpt+4u,0);
+    vita_write32(userOpt+8u,0);vita_write32(userOpt+12u,0);
+    vita_write32(userOpt+16u,0);vita_write32(userOpt+20u,0);
+    vita_write32(threadOpt,0x1Cu);vita_write32(threadOpt+4u,0);
+    vita_write32(threadOpt+8u,0);vita_write32(threadOpt+12u,0);
+    vita_write32(threadOpt+16u,0);vita_write32(threadOpt+20u,0);
+    vita_write32(threadOpt+24u,0);
+    r0=0x81000020u;r1=entry;r2=0x10000100u;r3=userOpt;vita_hle_sceKernelCreateThreadForUser();
     uint32_t threadId=r0;
     if(threadId<0x100u){r0=semaId;vita_hle_sceKernelDeleteSema();vita_hle_thread_leave_main();vita_mem_free();return -1;}
     r0=threadId;r1=0;r2=semaId;vita_hle__sceKernelStartThread();
