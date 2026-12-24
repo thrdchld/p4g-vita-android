@@ -22,9 +22,10 @@ final class VitaModuleConfig {
         final int initArrayCount;
         final long moduleNid, gpValue, moduleStop;
         final long exportTop, exportEnd, importTop, importEnd;
+        final long[][] fileSegments;
         Info(long startAddress, String name, long initArrayAddress, int initArrayCount,
              long moduleNid, long gpValue, long moduleStop,
-             long exportTop, long exportEnd, long importTop, long importEnd) {
+             long exportTop, long exportEnd, long importTop, long importEnd, long[][] fileSegments) {
             this.startAddress = startAddress;
             this.name = name;
             this.initArrayAddress = initArrayAddress;
@@ -36,6 +37,7 @@ final class VitaModuleConfig {
             this.exportEnd = exportEnd;
             this.importTop = importTop;
             this.importEnd = importEnd;
+            this.fileSegments = fileSegments;
         }
     }
 
@@ -58,6 +60,7 @@ final class VitaModuleConfig {
 
             long execOffset = -1, execVaddr = 0, execFilesz = 0;
             List<long[]> loadRanges = new ArrayList<>();
+            List<long[]> fileSegments = new ArrayList<>();
             for (int i = 0; i < phnum; i++) {
                 long p = phoff + (long) i * phentsize;
                 if (readU32(in, p) != PT_LOAD) continue;
@@ -70,6 +73,7 @@ final class VitaModuleConfig {
                         vaddr + memsz > 0x100000000L)
                     throw new IOException("PT_LOAD memiliki batas yang tidak valid.");
                 loadRanges.add(new long[] {vaddr, memsz});
+                fileSegments.add(new long[] {vaddr, filesz, offset});
                 if ((flags & PF_X) == 0 || execOffset >= 0) continue;
                 execOffset = offset;
                 execVaddr = vaddr;
@@ -117,7 +121,8 @@ final class VitaModuleConfig {
             long[] initArray = findInitArray(in, loadRanges);
             return new Info(address, name, initArray[0], (int)initArray[1],
                     moduleNid, gpValue, moduleStop,
-                    exportTop, exportEnd, importTop, importEnd);
+                    exportTop, exportEnd, importTop, importEnd,
+                    fileSegments.toArray(new long[fileSegments.size()][]));
         }
     }
 
@@ -135,6 +140,7 @@ final class VitaModuleConfig {
                 new java.io.FileOutputStream(header, false), StandardCharsets.UTF_8)) {
             out.write(content);
         }
+        writeSymbolTables(elf, info, outputDir);
         File metadata = new File(outputDir, "vita_module_metadata.tsv");
         try (java.io.Writer out = new java.io.OutputStreamWriter(
                 new java.io.FileOutputStream(metadata, false), StandardCharsets.UTF_8)) {
@@ -153,6 +159,103 @@ final class VitaModuleConfig {
         }
     }
 
+
+
+    private static void writeSymbolTables(File elf, Info info, File outputDir) throws IOException {
+        try (RandomAccessFile in = new RandomAccessFile(elf, "r")) {
+            List<String> exports = new ArrayList<>();
+            List<String> imports = new ArrayList<>();
+            exports.add("module\tmodule_nid\tlibrary_nid\tlibrary\tfunction_nid\tfunction_address");
+            imports.add("module\tmodule_nid\tlibrary_nid\tlibrary\tfunction_nid\tstub_address");
+            readSymbolEntries(in, info, info.exportTop, info.exportEnd, false, exports);
+            readSymbolEntries(in, info, info.importTop, info.importEnd, true, imports);
+            writeLines(new File(outputDir, "vita_exports.tsv"), exports);
+            writeLines(new File(outputDir, "vita_imports.tsv"), imports);
+        }
+    }
+
+    private static void readSymbolEntries(RandomAccessFile in, Info info, long start, long end,
+                                          boolean importing, List<String> rows) throws IOException {
+        long cursor = start;
+        while (cursor < end) {
+            if (end - cursor < 4) throw new IOException("Tabel simbol Vita terpotong.");
+            long record = info.fileSegments[0][2] + cursor;
+            int size = readU16(in, record);
+            int minimum = importing ? 0x24 : 0x20;
+            if (size < minimum || cursor + size > end)
+                throw new IOException("Ukuran entri tabel simbol Vita tidak valid.");
+            int count = readU16(in, record + 6);
+            long libraryNid, namePointer, nidPointer, addressPointer;
+            if (importing && size >= 0x34) {
+                libraryNid = readU32(in, record + 0x10);
+                namePointer = readU32(in, record + 0x14);
+                nidPointer = readU32(in, record + 0x1C);
+                addressPointer = readU32(in, record + 0x20);
+            } else {
+                libraryNid = readU32(in, record + 0x0C);
+                namePointer = readU32(in, record + 0x10);
+                nidPointer = readU32(in, record + 0x14);
+                addressPointer = readU32(in, record + (importing ? 0x18 : 0x1C));
+            }
+            String library = readSegmentString(in, info, namePointer);
+            long nids = segmentFileOffset(info, nidPointer, (long)count * 4);
+            long addresses = segmentFileOffset(info, addressPointer, (long)count * 4);
+            for (int i = 0; i < count; i++) {
+                long nid = readU32(in, nids + i * 4L);
+                long address = readU32(in, addresses + i * 4L) & ~1L;
+                rows.add(tsv(info.name) + "\t" + hex(info.moduleNid) + "\t" +
+                    hex(libraryNid) + "\t" + tsv(library) + "\t" + hex(nid) +
+                    "\t" + hex(address));
+            }
+            cursor += size;
+        }
+    }
+
+    private static long segmentFileOffset(Info info, long address, long length) throws IOException {
+        for (long[] segment : info.fileSegments) {
+            long base = segment[0], size = segment[1], offset = segment[2];
+            if (address < base) continue;
+            long relative = address - base;
+            if (relative <= size && length <= size - relative) return offset + relative;
+        }
+        throw new IOException("Pointer tabel simbol tidak berada dalam PT_LOAD yang terpetakan.");
+    }
+
+    private static String readSegmentString(RandomAccessFile in, Info info, long address)
+            throws IOException {
+        if (address == 0) return "";
+        long offset = segmentFileOffset(info, address, 1);
+        long remaining = 0;
+        for (long[] segment : info.fileSegments) {
+            if (address >= segment[0] && address - segment[0] < segment[1]) {
+                remaining = segment[1] - (address - segment[0]);
+                break;
+            }
+        }
+        int limit = (int)Math.min(256, remaining);
+        byte[] bytes = new byte[limit];
+        in.seek(offset);
+        in.readFully(bytes);
+        int length = 0;
+        while (length < bytes.length && bytes[length] != 0) length++;
+        return new String(bytes, 0, length, StandardCharsets.US_ASCII);
+    }
+
+    private static String hex(long value) {
+        return String.format(Locale.ROOT, "0x%08X", value);
+    }
+
+    private static String tsv(String value) {
+        return value == null ? "" : value.replace("\\", "/").replace("\t", " ")
+            .replace("\r", " ").replace("\n", " ");
+    }
+
+    private static void writeLines(File file, List<String> lines) throws IOException {
+        try (java.io.Writer out = new java.io.OutputStreamWriter(
+                new java.io.FileOutputStream(file, false), StandardCharsets.UTF_8)) {
+            for (String line : lines) { out.write(line); out.write("\n"); }
+        }
+    }
 
     private static long[] findInitArray(RandomAccessFile in, List<long[]> loadRanges)
             throws IOException {
