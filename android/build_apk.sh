@@ -61,7 +61,7 @@ fi
 
 if [ "$launcher" = 1 ]; then
     llvm="$ndk/toolchains/llvm/prebuilt/$host/bin"
-    pkg="$(sed -n 's/.*package="\\([^"]*\\)".*/\\1/p' "$la/AndroidManifest.xml" | head -n 1)"
+    pkg="$(sed -n 's/.*package="\([^"]*\)".*/\1/p' "$la/AndroidManifest.xml" | head -n 1)"
     [ -n "$pkg" ] || { echo "Could not read package name from $la/AndroidManifest.xml" >&2; exit 1; }
     st="$out/stage"
     mkdir -p "$st/gen" "$st/classes" "$st/assets"
