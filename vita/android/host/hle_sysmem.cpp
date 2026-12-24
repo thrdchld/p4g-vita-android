@@ -188,7 +188,6 @@ extern "C" void vita_hle_sceKernelGetMemBlockInfoByRange(void) {
     writeMemBlockInfo(r2,block);r0=0;
 }
 extern "C" void vita_hle_sceKernelAllocMemBlockForVM(void) {
-    if(r1>0x01000000u){r0=SYSMEM_ERROR;return;}
     r0=createMemBlock(MEMBLOCK_USER_MAIN_RW,r1,DEFAULT_ALIGNMENT);
 }
 extern "C" void vita_hle_sceKernelFreeMemBlockForVM(void){vita_hle_sceKernelFreeMemBlock();}
@@ -213,8 +212,8 @@ extern "C" void vita_hle_sceKernelOpenVMDomain(void){r0=0;}
 extern "C" void vita_hle_sceKernelCloseVMDomain(void){r0=0;}
 extern "C" void vita_hle_sceKernelOpenMemBlock(void){r0=SYSMEM_ERROR;}
 extern "C" void vita_hle_sceKernelCloseMemBlock(void){vita_hle_sceKernelFreeMemBlock();}
-extern "C" void vita_hle_sceKernelGetModel(void){r0=0;}
-extern "C" void vita_hle_sceKernelGetModelForCDialog(void){r0=0;}
+extern "C" void vita_hle_sceKernelGetModel(void){r0=0x10000u;}
+extern "C" void vita_hle_sceKernelGetModelForCDialog(void){r0=0x10000u;}
 extern "C" void vita_hle_sceKernelIsPSVitaTV(void){r0=0;}
 extern "C" void vita_hle_sceKernelCheckModelCapability(void){r0=0;}
 
