@@ -20,6 +20,8 @@ public class VitaLogsActivity extends Activity {
         actions.addView(refresh,new LinearLayout.LayoutParams(0,dp(44),1));
         actions.addView(export,new LinearLayout.LayoutParams(0,dp(44),1));
         actions.addView(clear,new LinearLayout.LayoutParams(0,dp(44),1)); root.addView(actions);
+        Button exportSources=button("Ekspor source C dan import stubs",false);
+        LinearLayout.LayoutParams sourceParams=new LinearLayout.LayoutParams(-1,dp(42)); sourceParams.topMargin=dp(6); root.addView(exportSources,sourceParams);
         ScrollView scroll=new ScrollView(this); output=new TextView(this); output.setTextColor(P4gTheme.TEXT); output.setTextSize(11);
         output.setTypeface(android.graphics.Typeface.MONOSPACE); output.setPadding(dp(8),dp(8),dp(8),dp(8)); scroll.addView(output);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
