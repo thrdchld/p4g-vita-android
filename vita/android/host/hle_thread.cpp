@@ -22,6 +22,11 @@ extern "C" void vita_hle_malloc(void);
 extern "C" void vita_hle__sceKernelStartThread(void);
 extern "C" void vita_hle__sceKernelWaitSema(void);
 extern "C" void vita_hle__sceKernelWaitThreadEnd(void);
+extern "C" void vita_hle__sceKernelCreateSema(void);
+extern "C" void vita_hle__sceKernelCreateMutex(void);
+extern "C" void vita_hle__sceKernelLockMutex(void);
+extern "C" void vita_hle__sceKernelCreateEventFlag(void);
+extern "C" void vita_hle__sceKernelPollEventFlag(void);
 
 struct GuestCpuContext {
     uint32_t r[13], sp, lr;
@@ -440,7 +445,7 @@ extern "C" void vita_hle_sceKernelDeleteEventFlag(void) {
 extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     if(vita_mem_init(0x81000000u,0x20000u)!=0)return -1;
     vita_heap_init(0x81001000u,0x10000u);sp=0x8101FFF0u;vita_hle_thread_enter_main(0x8101F000u,0x1000u);
-    r0=0x81000020u;r1=0;r2=0;r3=1;vita_hle_sceKernelCreateSema();
+    r0=0x81000020u;r1=0;r2=0;r3=1;vita_hle__sceKernelCreateSema();
     uint32_t semaId=r0;
     if(semaId<0x300u){vita_hle_thread_leave_main();vita_mem_free();return -1;}
     const uint32_t opt=0x81000040u;
@@ -458,8 +463,29 @@ extern "C" int vita_hle_thread_sync_smoke(uint32_t entry) {
     uint32_t threadWaitResult=r0;
     r0=threadId;vita_hle_sceKernelDeleteThread();uint32_t threadDeleteResult=r0;
     r0=semaId;vita_hle_sceKernelDeleteSema();uint32_t semaDeleteResult=r0;
+
+    r0=0x81000020u;r1=0;r2=0;r3=0;vita_hle__sceKernelCreateMutex();
+    uint32_t mutexId=r0;
+    r0=mutexId;r1=1;r2=0;vita_hle__sceKernelLockMutex();uint32_t mutexLock=r0;
+    r0=mutexId;r1=1;vita_hle_sceKernelTryLockMutex();uint32_t mutexTry=r0;
+    r0=mutexId;r1=2;vita_hle_sceKernelUnlockMutex();uint32_t mutexUnlock=r0;
+    r0=mutexId;vita_hle_sceKernelDeleteMutex();uint32_t mutexDelete=r0;
+
+    r0=0x81000020u;r1=0;r2=0;r3=0;vita_hle__sceKernelCreateEventFlag();
+    uint32_t eventId=r0;
+    r0=eventId;r1=1;vita_hle_sceKernelSetEventFlag();uint32_t eventSet=r0;
+    r0=eventId;r1=1;r2=0;r3=0x81000080u;vita_hle__sceKernelPollEventFlag();
+    uint32_t eventPoll=r0,eventBits=vita_read32(0x81000080u);
+    r0=eventId;r1=0;vita_hle_sceKernelClearEventFlag();uint32_t eventClear=r0;
+    r0=eventId;r1=1;r2=0;r3=0;vita_hle__sceKernelPollEventFlag();
+    bool eventCleared=(r0==HLE_ERROR);
+    r0=eventId;vita_hle_sceKernelDeleteEventFlag();uint32_t eventDelete=r0;
+
     vita_hle_thread_leave_main();vita_mem_free();
-    return semaWaitResult==0&&threadWaitResult==0&&threadDeleteResult==0&&semaDeleteResult==0?0:-1;
+    return semaWaitResult==0&&threadWaitResult==0&&threadDeleteResult==0&&
+        semaDeleteResult==0&&mutexId>=0x200u&&mutexLock==0&&mutexTry==0&&
+        mutexUnlock==0&&mutexDelete==0&&eventId>=0x400u&&eventSet==0&&
+        eventPoll==0&&eventBits==1&&eventClear==0&&eventCleared&&eventDelete==0?0:-1;
 }
 
 /** CI-only real-thread smoke using a synthetic translated entry point. */
