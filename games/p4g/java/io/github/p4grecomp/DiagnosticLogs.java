@@ -140,6 +140,12 @@ final class DiagnosticLogs {
                 zip.putNextEntry(new ZipEntry("imports.tsv"));
                 zip.write(VitaImportManifest.build(sourceRoot, files).getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
+                // Include small metadata/log files needed to audit the existing run.
+                // Never include eboot.elf, SELF, VPK, or other game binaries.
+                addFileEntry(zip, VitaGameInstaller.latestLog(context), "analysis/latest.log", buffer);
+                addFileEntry(zip, new File(VitaGameInstaller.gameDir(context), "vita-inventory.txt"),
+                        "game/vita-inventory.txt", buffer);
+                addFileEntry(zip, VitaGameInstaller.logFile(context), "game/import-diagnostics.log", buffer);
                 String rootPath = sourceRoot.getCanonicalPath() + File.separator;
                 for (File file : files) {
                     String canonical = file.getCanonicalPath();
@@ -163,6 +169,18 @@ final class DiagnosticLogs {
         } finally {
             if (!published) resolver.delete(uri, null, null);
         }
+    }
+
+    private static void addFileEntry(ZipOutputStream zip, File file, String entryName,
+                                     byte[] buffer) throws IOException {
+        if (file == null || !file.isFile()) return;
+        if (file.length() > 8L * 1024 * 1024)
+            throw new IOException("Metadata/log terlalu besar untuk paket: " + entryName);
+        zip.putNextEntry(new ZipEntry(entryName));
+        try (InputStream in = new FileInputStream(file)) {
+            for (int n; (n = in.read(buffer)) != -1;) zip.write(buffer, 0, n);
+        }
+        zip.closeEntry();
     }
 
     private static void collectGeneratedSources(File root, File dir, List<File> files) throws IOException {
