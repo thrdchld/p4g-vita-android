@@ -109,10 +109,8 @@ public class Launcher extends Activity {
     }
 
     boolean hasAccess() {
-        if (Build.VERSION.SDK_INT < 30)
-            return checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                    == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        return Api30Helper.isExternalStorageManager();
+        // VPK import uses ACTION_OPEN_DOCUMENT and app-specific storage; broad file access is not required.
+        return true;
     }
 
     // ---- source game file (needed only while installing the local game data) ----
@@ -953,11 +951,6 @@ public class Launcher extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == PREPARE) {
-            installedCheck = new InstalledGameFiles.RecentCheck();
-            if (result == RESULT_OK && gameUri() != null) {
-                prefs().edit().putString(directMode() ? "direct_ready" : "p4g_prepared_uri", gameUri()).apply();
-                Log.i("P4G-Launch", "Local game installation complete");
-            }
             refresh();
             return;
         }
