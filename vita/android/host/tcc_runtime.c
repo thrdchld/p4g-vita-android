@@ -161,7 +161,7 @@ static int filter_imports(const char *directory, const char *filtered,
     if (!dir) return -1;
     FILE *out = fopen(filtered, "w");
     if (!out) { closedir(dir); return -2; }
-    if (fputs("#include \"vitarecomp/recomp_rt.h\"\\n", out) == EOF) {
+    if (fputs("#include \"vitarecomp/recomp_rt.h\"\n", out) == EOF) {
         fclose(out); closedir(dir); return -3;
     }
     int fallbacks = 0, implemented = 0, result = 0;
