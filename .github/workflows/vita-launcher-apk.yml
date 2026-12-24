@@ -111,7 +111,7 @@ jobs:
           with zipfile.ZipFile(sys.argv[1]) as archive:
               entries = archive.infolist()
               total = sum(item.file_size for item in entries)
-              if len(entries) > 2048:
+              if len(entries) > 4096:
                   raise SystemExit(f"TCC asset entry count exceeds app limit: {len(entries)}")
               if total > 64 * 1024 * 1024:
                   raise SystemExit(f"TCC asset expansion exceeds app limit: {total} bytes")

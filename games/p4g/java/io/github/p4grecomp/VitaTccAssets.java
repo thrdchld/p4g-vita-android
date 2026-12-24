@@ -40,7 +40,7 @@ final class VitaTccAssets {
             ZipEntry entry;
             byte[] buffer = new byte[32768];
             while ((entry = zip.getNextEntry()) != null) {
-                if (++entries > 2048) throw new IOException("Terlalu banyak file header TinyCC.");
+                if (++entries > 4096) throw new IOException("Terlalu banyak file header TinyCC.");
                 File target = new File(root, entry.getName());
                 String canonical = target.getCanonicalPath();
                 if (!canonical.startsWith(canonicalRoot))
