@@ -98,6 +98,13 @@ if [ "$game" = "p4g" ] && [ "$vita_host_only" = 1 ]; then
     test -s "$priv/vita-host-build/libvita_android_host.so"
     "$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-strip" --strip-unneeded \
         -o "$out/lib/arm64-v8a/libp4g.so" "$priv/vita-host-build/libvita_android_host.so"
+    if [ -n "${VITA_TCC_LIBRARY:-}" ]; then
+        nm="$ndk/toolchains/llvm/prebuilt/$host/bin/llvm-nm"
+        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_read32'
+        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_hle_sceKernelCreateThread'
+        "$nm" -D --defined-only "$out/lib/arm64-v8a/libp4g.so" | grep -q 'vita_tcc_compile_module'
+        echo "PASS: TinyCC can resolve exported Vita memory, HLE and module compiler symbols."
+    fi
 fi
 
 if [ "$vita_module" = 1 ]; then
