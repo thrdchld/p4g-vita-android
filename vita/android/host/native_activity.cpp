@@ -1,8 +1,10 @@
 #include <android/log.h>
 #include <android/native_activity.h>
 
+extern "C" {
 #include "vitarecomp/loader.h"
 #include "vitarecomp/mem.h"
+}
 
 #include <cstdint>
 #include <cstdio>
