@@ -17,7 +17,7 @@ def fixture(path: pathlib.Path, name: str, is_provider: bool):
     base, file_off = 0x81000000, 0x100
     image = bytearray(0x500)
     ident = b"\x7fELF" + bytes((1, 1, 1)) + bytes(9)
-    header = struct.pack("<16sHHIIIIIHHHHHH", ident, 0xFE00, 40, 1, 0,
+    header = struct.pack("<16sHHIIIIIHHHHHH", ident, 0xFE00, 40, 1, 0x20,
                          52, 0, 0, 52, 32, 1, 0, 0, 0)
     ph = struct.pack("<IIIIIIII", 1, file_off, base, base,
                      0x400, 0x400, 5, 0x1000)
