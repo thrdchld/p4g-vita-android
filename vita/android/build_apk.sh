@@ -31,7 +31,7 @@ cp "$so" "$stage/lib/arm64-v8a/libvita_android_host.so"
 "$bt/aapt2" link \
     -o "$stage/base.apk" \
     -I "$jar" \
-    --manifest "$root/android/AndroidManifest.xml" \
+    --manifest "$root/vita/android/AndroidManifest.xml" \
     --min-sdk-version 29 \
     --target-sdk-version 35
 
