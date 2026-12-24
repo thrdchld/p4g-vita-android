@@ -1,6 +1,7 @@
 #ifndef VITA_ANDROID_ELF_PREFLIGHT_H
 #define VITA_ANDROID_ELF_PREFLIGHT_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -15,7 +16,7 @@ typedef struct {
 
 /* Strict, read-only validation before the upstream loader maps ELF segments. */
 int vita_elf_preflight(const char *path, vita_elf_info *out,
-                       char *error, unsigned long error_capacity);
+                       char *error, size_t error_capacity);
 
 #ifdef __cplusplus
 }

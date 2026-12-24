@@ -16,7 +16,7 @@ static void make_elf(const char *path) {
     w16(b+18,40); w32(b+20,1); w32(b+28,52);
     w16(b+40,52); w16(b+42,32); w16(b+44,1);
     w32(b+52,1); w32(b+56,0x100); w32(b+60,0x81000000);
-    w32(b+68,0x20); w32(b+72,0x40); w32(b+76,5); w32(b+80,0x1000);
+    w32(b+68,0x20); w32(b+72,0x40); w32(b+76,5); w32(b+80,1);
     FILE *f=fopen(path,"wb"); assert(f); assert(fwrite(b,1,sizeof(b),f)==sizeof(b)); fclose(f);
 }
 static void expect_bad(const char *path, const char *needle) {
