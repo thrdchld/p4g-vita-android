@@ -119,9 +119,14 @@ jobs:
               for required in ("tcc/android-include/math.h",
                                "tcc/android-include/stdint.h",
                                "tcc/android-include/string.h",
+                               "tcc/tcclib.h",
                                "vitarecomp/recomp_rt.h"):
                   if required not in names:
                       raise SystemExit(f"Missing required TCC asset: {required}")
+              if not any(name.startswith("tcc/android-target-include/") for name in names):
+                  raise SystemExit("Missing Android target sysroot headers")
+              if "tcc/include/" not in "\\n".join(names):
+                  raise SystemExit("Missing TinyCC include directory")
               print(f"PASS: TinyCC sysroot archive has {len(entries)} files / {total} uncompressed bytes.")
           PY
           unzip -p "$apk" lib/arm64-v8a/libp4g.so > "$RUNNER_TEMP/libp4g.so"
