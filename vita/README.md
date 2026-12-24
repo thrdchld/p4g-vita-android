@@ -6,7 +6,7 @@ inherited Nintendo Switch runtime.
 ## Prepare a local module
 
 The input must be a legally obtained, already-decrypted ELF32 little-endian
-ARM module. The tooling does not decrypt retail NoNpDrm files or derive keys.
+ARM module. The tooling does not decrypt retail NoNpDrm files or derive keys. The Android APK bundles the MIT-licensed VitaSDK `db/360` NID database at pinned commit `c00157c2abd6dfa05c126e7f2f4efb29e8431ba6`; batch analysis passes it to `funcs` and `emit`, so known imports are emitted by name and can bind to real runtime HLE functions.
 
 Build the pinned `vitarecomp` dependency and use its `armrecomp` executable:
 
@@ -18,8 +18,7 @@ python3 vita/tools/prepare_module.py \
   --nid-db /path/to/local/vita-headers/db/360
 ```
 
-The output directory contains `recomp_funcs.c`, `vita_module_config.h` (parsed from `.sce_module_info`), one C source per import stub
-under `recomp_funcs_imports/`, and `vita_module_config.h`. Keep this directory
+The output directory contains `recomp_funcs.c`, `vita_module_config.h` (parsed from `.sce_module_info`), and one C source per import stub under `recomp_funcs_imports/`. Keep this directory
 outside the Git repository. It can contain large game-derived code.
 
 Configure the Android build with:

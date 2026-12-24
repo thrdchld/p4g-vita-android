@@ -134,6 +134,13 @@ jobs:
             --tool "$tool" \
             --elf "$RUNNER_TEMP/synthetic-emit/synthetic-vita-module.elf" \
             --out "$RUNNER_TEMP/synthetic-module"
+          cat > "$RUNNER_TEMP/synthetic-module/recomp_funcs_imports/vita_hle_malloc.c" <<'C'
+          #include <stdint.h>
+          extern void vita_trap_import(uint32_t, uint32_t, const char*);
+          void vita_hle_malloc(void) {
+              vita_trap_import(0x81000080u, 0xDEADBEEFu, "synthetic-link-order-fallback");
+          }
+          C
 
       - name: Build Android host with generated module and dispatch
         shell: bash

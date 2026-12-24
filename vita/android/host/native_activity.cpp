@@ -10,7 +10,9 @@ extern "C" {
 #include "vitarecomp/recomp_rt.h"
 #include "vitarecomp/loader.h"
 #include "vitarecomp/mem.h"
+#include "vitarecomp/hle.h"
 void vita_register_functions(void);
+void vita_hle_malloc(void);
 #ifdef VITA_RECOMP_MODULE
 #include "vita_module_config.h"
 #endif
@@ -162,6 +164,20 @@ void run_synthetic_recomp_smoke() {
     } else {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
             "FAIL: generated Vita function returned r0=%u, expected 42.", r0);
+    }
+
+    // This reference must resolve to the real runtime implementation, not the
+    // generated trap fallback with the same symbol. CI injects a duplicate
+    // fallback into the import archive to verify static link order.
+    vita_heap_init(0x1000u, 0x10000u);
+    r0 = 32u;
+    vita_hle_malloc();
+    if (r0 >= 0x1000u && r0 < 0x11000u) {
+        __android_log_print(ANDROID_LOG_INFO, kTag,
+            "PASS: named SceLibc HLE malloc resolved from the runtime (guest_ptr=0x%08X).", r0);
+    } else {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "FAIL: HLE malloc returned an invalid guest pointer 0x%08X.", r0);
     }
 #else
     __android_log_print(ANDROID_LOG_WARN, kTag,
