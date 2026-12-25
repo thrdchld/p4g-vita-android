@@ -245,6 +245,59 @@ bool is_arm_elf32(const char* path) {
            machine == 40;
 }
 
+bool validate_module_metadata(const vita_load_info& info, uint32_t entry,
+                              uint32_t gp, uint32_t initAddress,
+                              uint32_t initCount, const char* source) {
+    auto guest_address_valid = [&info](uint32_t address) {
+        address &= ~1u;
+        return address >= info.lowest && address < info.highest &&
+               vita_mem_avail(address) > 0;
+    };
+    if (!guest_address_valid(entry)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "MODULE_METADATA_INVALID source=%s entry=0x%08X outside loaded ELF range 0x%08X-0x%08X.",
+            source, entry, info.lowest, info.highest);
+        return false;
+    }
+    if (!guest_address_valid(gp)) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "MODULE_METADATA_INVALID source=%s gp=0x%08X outside loaded ELF range 0x%08X-0x%08X.",
+            source, gp, info.lowest, info.highest);
+        return false;
+    }
+    if (initCount > 10000u) {
+        __android_log_print(ANDROID_LOG_ERROR, kTag,
+            "MODULE_METADATA_INVALID source=%s init_array_count=%u exceeds safety limit.",
+            source, initCount);
+        return false;
+    }
+    if (initCount > 0) {
+        const uint64_t bytes = static_cast<uint64_t>(initCount) * sizeof(uint32_t);
+        if (initAddress < info.lowest || initAddress >= info.highest ||
+            bytes > static_cast<uint64_t>(info.highest) - initAddress ||
+            vita_mem_avail(initAddress) < bytes) {
+            __android_log_print(ANDROID_LOG_ERROR, kTag,
+                "MODULE_METADATA_INVALID source=%s init_array=0x%08X count=%u outside loaded ELF range.",
+                source, initAddress, initCount);
+            return false;
+        }
+        for (uint32_t i = 0; i < initCount; ++i) {
+            const uint32_t constructor = vita_read32(initAddress + i * 4u);
+            if (constructor == 0 || constructor == 0xFFFFFFFFu) continue;
+            if (!guest_address_valid(constructor)) {
+                __android_log_print(ANDROID_LOG_ERROR, kTag,
+                    "MODULE_METADATA_INVALID source=%s constructor[%u]=0x%08X outside loaded ELF range.",
+                    source, i, constructor);
+                return false;
+            }
+        }
+    }
+    __android_log_print(ANDROID_LOG_INFO, kTag,
+        "MODULE_METADATA_VALID source=%s entry=0x%08X gp=0x%08X init_array=0x%08X count=%u.",
+        source, entry, gp, initAddress, initCount);
+    return true;
+}
+
 const char* data_root_for_path(const char* path,
                                const char* externalRoot,
                                const char* internalRoot) {
@@ -383,6 +436,14 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         kGuestHeapBytes / (1024u * 1024u), stackTop, guestBytes);
 
 #ifdef VITA_RECOMP_MODULE
+    if (!validate_module_metadata(info, VITA_MODULE_START_ADDR,
+            VITA_MODULE_GP_VALUE, VITA_INIT_ARRAY_ADDR,
+            VITA_INIT_ARRAY_COUNT, "statically-linked")) {
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
     vita_register_functions();
     r9 = VITA_MODULE_GP_VALUE;
     vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
@@ -482,6 +543,14 @@ void try_load_local_module(const char* externalRoot, const char* internalRoot) {
         return;
     }
 
+    if (!validate_module_metadata(info, moduleStart, moduleGp,
+            initArrayAddress, initArrayCount, "TinyCC")) {
+        vita_tcc_module_release();
+        vita_hle_sysmem_reset();
+        vita_mem_free();
+        g_guest_memory_ready = false;
+        return;
+    }
     r9 = moduleGp;
     vita_hle_thread_enter_main(stackTop - kGuestStackBytes, kGuestStackBytes,
                                moduleStart);
