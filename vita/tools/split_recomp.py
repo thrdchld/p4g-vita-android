@@ -109,12 +109,12 @@ def main() -> int:
     stat = source_path.stat()
     manifest = root / "recomp_funcs_parts.manifest"
     manifest.write_text(
-        "version=1\\n"
-        f"functions_per_file={args.functions_per_file}\\n"
-        f"source_length={stat.st_size}\\n"
-        f"source_mtime_ms={stat.st_mtime_ns // 1_000_000}\\n"
-        f"functions={len(functions)}\\n"
-        f"parts={part_count}\\n",
+        "version=1\n"
+        f"functions_per_file={args.functions_per_file}\n"
+        f"source_length={stat.st_size}\n"
+        f"source_mtime_ms={stat.st_mtime_ns // 1_000_000}\n"
+        f"functions={len(functions)}\n"
+        f"parts={part_count}\n",
         encoding="utf-8",
     )
     print(

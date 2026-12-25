@@ -182,12 +182,12 @@ final class VitaRecompSourceSplitter {
         int count = (functions + functionsPerFile - 1) / functionsPerFile;
         long sourceLength = Files.size(source);
         long sourceMtime = Files.getLastModifiedTime(source).toMillis();
-        String manifest = "version=1\\n" +
-                "functions_per_file=" + functionsPerFile + "\\n" +
-                "source_length=" + sourceLength + "\\n" +
-                "source_mtime_ms=" + sourceMtime + "\\n" +
-                "functions=" + functions + "\\n" +
-                "parts=" + count + "\\n";
+        String manifest = "version=1\n" +
+                "functions_per_file=" + functionsPerFile + "\n" +
+                "source_length=" + sourceLength + "\n" +
+                "source_mtime_ms=" + sourceMtime + "\n" +
+                "functions=" + functions + "\n" +
+                "parts=" + count + "\n";
         Files.write(root.resolve("recomp_funcs_parts.manifest"),
                 manifest.getBytes(StandardCharsets.UTF_8));
         System.out.println("Split " + functions + " Vita functions into " + count +
