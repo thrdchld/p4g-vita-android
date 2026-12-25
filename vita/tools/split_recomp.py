@@ -106,6 +106,17 @@ def main() -> int:
     dispatch_path = root / "recomp_funcs_dispatch.c"
     dispatch_path.write_text(prefix + suffix, encoding="utf-8")
     part_count = (len(functions) + args.functions_per_file - 1) // args.functions_per_file
+    stat = source_path.stat()
+    manifest = root / "recomp_funcs_parts.manifest"
+    manifest.write_text(
+        "version=1\\n"
+        f"functions_per_file={args.functions_per_file}\\n"
+        f"source_length={stat.st_size}\\n"
+        f"source_mtime_ms={stat.st_mtime_ns // 1_000_000}\\n"
+        f"functions={len(functions)}\\n"
+        f"parts={part_count}\\n",
+        encoding="utf-8",
+    )
     print(
         f"Split {len(functions)} functions into {part_count} translation units; "
         "dispatch table isolated."

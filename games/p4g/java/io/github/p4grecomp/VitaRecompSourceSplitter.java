@@ -26,13 +26,48 @@ final class VitaRecompSourceSplitter {
         Path source = root.resolve("recomp_funcs.c");
         Path dispatch = root.resolve("recomp_funcs_dispatch.c");
         Path parts = root.resolve("recomp_funcs_parts");
+        Path manifest = root.resolve("recomp_funcs_parts.manifest");
         if (Files.isRegularFile(source) && Files.isRegularFile(dispatch) &&
-                Files.isDirectory(parts) && dispatch.toFile().lastModified() >= source.toFile().lastModified()) {
-            try (Stream<Path> files = Files.list(parts)) {
-                if (files.anyMatch(path -> path.getFileName().toString().endsWith(".c"))) return;
-            }
-        }
+                Files.isDirectory(parts) && Files.isRegularFile(manifest) &&
+                manifestMatches(source, parts, manifest, functionsPerFile)) return;
         split(moduleDir, functionsPerFile);
+    }
+
+    private static boolean manifestMatches(Path source, Path parts, Path manifest,
+                                           int functionsPerFile) {
+        try {
+            java.util.Map<String, String> values = new java.util.HashMap<>();
+            for (String line : Files.readAllLines(manifest, StandardCharsets.UTF_8)) {
+                int separator = line.indexOf('=');
+                if (separator > 0) values.put(line.substring(0, separator),
+                        line.substring(separator + 1));
+            }
+            if (!"1".equals(values.get("version")) ||
+                    Integer.parseInt(values.get("functions_per_file")) != functionsPerFile ||
+                    Long.parseLong(values.get("source_length")) != Files.size(source) ||
+                    Long.parseLong(values.get("source_mtime_ms")) !=
+                            Files.getLastModifiedTime(source).toMillis()) return false;
+            int functions = Integer.parseInt(values.get("functions"));
+            int expectedParts = Integer.parseInt(values.get("parts"));
+            if (functions <= 0 || expectedParts !=
+                    (functions + functionsPerFile - 1) / functionsPerFile) return false;
+            try (Stream<Path> stream = Files.list(parts)) {
+                java.util.List<Path> actual = stream
+                        .filter(path -> path.getFileName().toString().endsWith(".c"))
+                        .sorted().collect(java.util.stream.Collectors.toList());
+                if (actual.size() != expectedParts) return false;
+                for (int i = 0; i < actual.size(); i++) {
+                    String expected = String.format(java.util.Locale.ROOT,
+                            "recomp_funcs_%03d.c", i);
+                    if (!expected.equals(actual.get(i).getFileName().toString()) ||
+                            !Files.isRegularFile(actual.get(i)) || Files.size(actual.get(i)) == 0)
+                        return false;
+                }
+            }
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     static int split(java.io.File moduleDir, int functionsPerFile) throws IOException {
@@ -145,6 +180,16 @@ final class VitaRecompSourceSplitter {
             Files.deleteIfExists(suffix);
         }
         int count = (functions + functionsPerFile - 1) / functionsPerFile;
+        long sourceLength = Files.size(source);
+        long sourceMtime = Files.getLastModifiedTime(source).toMillis();
+        String manifest = "version=1\\n" +
+                "functions_per_file=" + functionsPerFile + "\\n" +
+                "source_length=" + sourceLength + "\\n" +
+                "source_mtime_ms=" + sourceMtime + "\\n" +
+                "functions=" + functions + "\\n" +
+                "parts=" + count + "\\n";
+        Files.write(root.resolve("recomp_funcs_parts.manifest"),
+                manifest.getBytes(StandardCharsets.UTF_8));
         System.out.println("Split " + functions + " Vita functions into " + count +
                 " source units; dispatch and import defaults isolated.");
         return functions;

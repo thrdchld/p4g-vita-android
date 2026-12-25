@@ -57,6 +57,11 @@ void vita_register_functions(void) {
             assert "void vita_func_81000088(void);" in text
             assert '#include "vitarecomp/recomp_rt.h"' in text
         assert definitions == 3, definitions
+        manifest = (module / "recomp_funcs_parts.manifest").read_text(encoding="utf-8")
+        assert "version=1" in manifest
+        assert "functions_per_file=2" in manifest
+        assert "functions=3" in manifest
+        assert "parts=2" in manifest
         dispatch = (module / "recomp_funcs_dispatch.c").read_text(encoding="utf-8")
         assert "vita_functions[]" in dispatch
         assert "vita_register_functions" in dispatch
