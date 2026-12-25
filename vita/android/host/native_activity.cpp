@@ -259,7 +259,8 @@ bool validate_module_metadata(const vita_load_info& info, uint32_t entry,
             source, entry, info.lowest, info.highest);
         return false;
     }
-    if (!guest_address_valid(gp)) {
+    // A zero GP is valid for modules that do not use a global-data anchor.
+    if (gp != 0 && !guest_address_valid(gp)) {
         __android_log_print(ANDROID_LOG_ERROR, kTag,
             "MODULE_METADATA_INVALID source=%s gp=0x%08X outside loaded ELF range 0x%08X-0x%08X.",
             source, gp, info.lowest, info.highest);
