@@ -75,10 +75,13 @@ metadata. This does not require rerunning the full analyzer.
 
 The normal launcher APK contains the ARM64 host and TinyCC compiler, not
 game-derived code. At launch, `VitaTccAssets` unpacks a versioned private
-header bundle into app storage. The native worker then compiles the existing
-`recomp_funcs_parts/*.c` files into bounded object files, compiles the
-dispatch table and filtered import stubs, links them in memory, registers the
-dispatch table, and retains the TinyCC state while guest code runs. The
+header bundle into app storage. A source-shard manifest binds the split files
+to the exact generated C size, timestamp, function count and shard count;
+stale or incomplete shards are regenerated instead of silently reused. The
+native worker preflights the source files, compiles
+`recomp_funcs_parts/*.c` into bounded object files, compiles the dispatch
+table and filtered import stubs, links them in memory, registers the dispatch
+table, and retains the TinyCC state while guest code runs. The
 optional private build path in [vita/README.md](../vita/README.md) can still
 build a game-specific native library offline. Public CI uses synthetic modules
 and synthetic generated C only; no P4G-derived source or binary is uploaded.
@@ -89,12 +92,12 @@ The Android host currently:
 - reserves a 256 MiB guest heap and 8 MiB guest stack beyond the loaded segments;
 - initializes the upstream SceLibc bump allocator and guest stack pointer;
 - registers the generated dispatch table;
+- validates `module_start`, GP and every non-null `.init_array` constructor
+  against the mapped ELF range before guest dispatch;
 - runs the parsed `.init_array` constructors in order;
 - calls the parsed `module_start` entry with zero-initialized arguments;
 - resolves implemented HLE functions before retaining generated fallback
-  import traps, and writes `vita_hle_coverage.tsv` for the actual module;
-- executes the main module's parsed `.init_array` constructors and
-  `module_start` through guest-address dispatch.
+  import traps, and writes `vita_hle_coverage.tsv` for the actual module.
 
 The runtime currently has initial ThreadMgr synchronization primitives,
 memory-block services, and app0/ux0/savedata0/temp0/cache0 file I/O. CI
@@ -150,6 +153,9 @@ earliest failure first.
 - [x] Add synthetic tests for dispatch and HLE-first link order.
 - [x] Package ARM64 TinyCC and a private Vita/Android header bundle in the original launcher.
 - [x] Compile/link a 12,000-function synthetic module through the same in-app TCC path.
+- [x] Compile and execute C emitted by the actual pinned armrecomp pipeline through the in-app TinyCC linker.
+- [x] Validate source-shard manifests and rebuild stale/incomplete generated units.
+- [x] Preflight module entry point, GP and constructor addresses against the loaded ELF.
 - [ ] Compile the user's existing P4G module source on the target device and verify the first module_start call.
 - [ ] Complete one real-device boot attempt and inspect the earliest runtime trap.
 
