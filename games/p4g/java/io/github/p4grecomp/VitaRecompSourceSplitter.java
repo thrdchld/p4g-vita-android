@@ -28,7 +28,8 @@ final class VitaRecompSourceSplitter {
         Path parts = root.resolve("recomp_funcs_parts");
         Path manifest = root.resolve("recomp_funcs_parts.manifest");
         if (Files.isRegularFile(source) && Files.isRegularFile(dispatch) &&
-                Files.isDirectory(parts) && Files.isRegularFile(manifest) &&
+                Files.size(dispatch) > 0 && Files.isDirectory(parts) &&
+                Files.isRegularFile(manifest) &&
                 manifestMatches(source, parts, manifest, functionsPerFile)) return;
         split(moduleDir, functionsPerFile);
     }
