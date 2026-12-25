@@ -50,15 +50,17 @@ public final class VitaRecompSourceSplitterTest {
             check(new File(parts, "recomp_funcs_001.c").isFile(),
                     "valid manifest should preserve existing parts");
 
-            String changed = source + "void vita_func_81000002(void) { r0 = 3; }\n";
+            String changed = source.replace("r0 = 2;", "r0 = 200;");
             Files.write(new File(root, "recomp_funcs.c").toPath(),
                     changed.getBytes(StandardCharsets.UTF_8));
             VitaRecompSourceSplitter.ensureSplit(root, 1);
-            check(new File(parts, "recomp_funcs_002.c").isFile(),
-                    "stale manifest did not trigger a rebuild");
+            String rebuiltSecond = new String(Files.readAllBytes(
+                    new File(parts, "recomp_funcs_001.c").toPath()), StandardCharsets.UTF_8);
+            check(rebuiltSecond.contains("r0 = 200;"),
+                    "stale manifest did not trigger a source rebuild");
             manifestText = new String(Files.readAllBytes(manifest.toPath()),
                     StandardCharsets.UTF_8);
-            check(manifestText.contains("functions=3\n"), "rebuilt manifest function count");
+            check(manifestText.contains("functions=2\n"), "rebuilt manifest function count");
             System.out.println("PASS: streaming split, lexical braces, manifest validation and stale-source rebuild");
         } finally {
             delete(root);
