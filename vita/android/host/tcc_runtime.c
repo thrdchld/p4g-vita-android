@@ -79,27 +79,40 @@ static int collect_sources(const char *directory, char **paths, int capacity) {
     DIR *dir = opendir(directory);
     if (!dir) return -1;
     int count = 0;
+    int failure = 0;
     struct dirent *entry;
     while ((entry = readdir(dir)) != NULL) {
         if (!ends_with_c(entry->d_name)) continue;
         if (count >= capacity) {
-            closedir(dir);
-            return -2;
+            failure = -2;
+            break;
         }
         char path[PATH_MAX];
         int n = snprintf(path, sizeof(path), "%s/%s", directory, entry->d_name);
         if (n <= 0 || (size_t)n >= sizeof(path)) {
-            closedir(dir);
-            return -3;
+            failure = -3;
+            break;
+        }
+        struct stat info;
+        if (lstat(path, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size <= 0) {
+            failure = -5;
+            break;
         }
         paths[count] = strdup(path);
         if (!paths[count]) {
-            closedir(dir);
-            return -4;
+            failure = -4;
+            break;
         }
         count++;
     }
     closedir(dir);
+    if (failure != 0) {
+        for (int i = 0; i < count; ++i) {
+            free(paths[i]);
+            paths[i] = NULL;
+        }
+        return failure;
+    }
     qsort(paths, (size_t)count, sizeof(paths[0]), compare_strings);
     return count;
 }
@@ -355,11 +368,32 @@ int vita_tcc_compile_module(const char *module_dir, const char *tcc_root,
     char *objects[MAX_TCC_SOURCES + 2] = {0};
     int source_count = collect_sources(parts_dir, sources, MAX_TCC_SOURCES);
     if (source_count <= 0 || access(dispatch_path, R_OK) != 0) {
-        snprintf(error, error_capacity, "Split C source or dispatch file is missing.");
-        if (source_count > 0) for (int i=0;i<source_count;i++) free(sources[i]);
+        const char *reason = source_count == -1 ? "source directory cannot be opened"
+            : source_count == -2 ? "source unit count exceeds the configured safety limit"
+            : source_count == -3 ? "source path exceeds PATH_MAX"
+            : source_count == -4 ? "source path allocation failed"
+            : source_count == -5 ? "source unit is not a non-empty regular file"
+            : "split C source or dispatch file is missing";
+        snprintf(error, error_capacity, "Generated module preflight failed: %s.", reason);
         rmdir(directory);
         return -15;
     }
+    uint64_t source_bytes = 0;
+    for (int i = 0; i < source_count; ++i) {
+        struct stat info;
+        if (stat(sources[i], &info) != 0 || info.st_size <= 0) {
+            snprintf(error, error_capacity, "Generated source changed during preflight: %s",
+                     sources[i]);
+            for (int j = 0; j < source_count; ++j) free(sources[j]);
+            rmdir(directory);
+            return -15;
+        }
+        source_bytes += (uint64_t)info.st_size;
+    }
+    __android_log_print(ANDROID_LOG_INFO, TCC_TAG,
+        "TCC_SOURCE_PREFLIGHT units=%d bytes=%llu max_units=%d dispatch=%s",
+        source_count, (unsigned long long)source_bytes, MAX_TCC_SOURCES,
+        dispatch_path);
 
     char filtered_imports[PATH_MAX], import_report[PATH_MAX];
     n1 = snprintf(filtered_imports, sizeof(filtered_imports),
